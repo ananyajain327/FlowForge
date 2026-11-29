@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body class="ff-auth-page">
+  <div class="container py-3 d-flex justify-content-between align-items-center">
+    <a class="d-inline-flex align-items-center gap-2 fw-bold text-dark" href="../index.html">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#0D9488"/>
+        <path d="M9 11h10l4 5-4 5H9l4-5-4-5z" fill="#FFFFFF"/>
+      </svg>
+      <span>FlowForge</span>
+    </a>
+    <a href="dashboard.html" class="ff-btn ff-btn-outline ff-btn-sm">Dashboard UI Preview</a>
+  </div>
+
+  <main class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
+    <div class="ff-auth-card">
+      <div class="mb-4">
+        <span class="ff-badge ff-badge-blue mb-2">Phase 1 Auth UI</span>
+        <h1 class="h4 fw-bold mb-1">Welcome back</h1>
+        <p class="text-secondary small mb-0">Sign in to your organization workspace. (JWT backend connects in Phase 3.)</p>
+      </div>
+
+      <form id="ff-login-form" novalidate>
+        <div class="mb-3">
+          <label for="login-email" class="ff-form-label">Work Email</label>
+          <input type="email" id="login-email" class="form-control ff-form-control" placeholder="name@organization.edu" required>
+          <div class="invalid-feedback">Please enter a valid email address.</div>
+        </div>
+
+        <div class="mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <label for="login-password" class="ff-form-label">Password</label>
+            <a href="#" id="ff-forgot-password-link" class="small">Forgot password?</a>
+          </div>
+          <div class="input-group">
+            <input type="password" id="login-password" class="form-control ff-form-control" placeholder="Enter your password" minlength="6" required>
+            <button class="btn btn-outline-secondary" type="button" data-toggle-password="login-password">Show</button>
+          </div>
+          <div class="invalid-feedback">Password must be at least 6 characters.</div>
+        </div>
+
+        <div class="form-check mb-4">
+          <input class="form-check-input" type="checkbox" id="login-remember">
+          <label class="form-check-label small text-secondary" for="login-remember">Keep session active on this browser</label>
+        </div>
+
+        <button type="submit" id="ff-login-submit" class="ff-btn ff-btn-primary w-100 mb-3">Sign In</button>
+      </form>
+
+      <div class="text-center small text-secondary pt-3 border-top">
+        Need a new organization workspace? <a href="register.html" class="fw-semibold">Create account</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/pages/auth-preview.js"></script>
+</body>
+</html>

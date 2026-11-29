@@ -1,0 +1,181 @@
+/**
+ * FlowForge Shared UI Utilities (Phase 1)
+ * Reusable toasts, modals, empty states, status badges, button loading, and XSS escaping.
+ */
+window.FlowUI = (() => {
+  const HTML_ESCAPE_MAP = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return "";
+    return String(value).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
+  }
+
+  function ensureToastContainer() {
+    let container = document.getElementById("ff-toast-container");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "ff-toast-container";
+      container.className = "ff-toast-container";
+      container.setAttribute("aria-live", "polite");
+      document.body.appendChild(container);
+    }
+    return container;
+  }
+
+  function toast(message, type = "info", title = "") {
+    const container = ensureToastContainer();
+    const titles = {
+      success: "Success",
+      warning: "Notice",
+      danger: "Action Alert",
+      info: "FlowForge UI"
+    };
+
+    const toastEl = document.createElement("div");
+    toastEl.className = `ff-toast ff-toast--${type}`;
+    toastEl.setAttribute("role", "status");
+    toastEl.innerHTML = `
+      <div>
+        <div class="fw-semibold text-dark mb-1">${escapeHtml(title || titles[type] || "Notice")}</div>
+        <div class="text-secondary">${escapeHtml(message)}</div>
+      </div>
+      <button type="button" class="btn-close btn-sm" aria-label="Close"></button>
+    `;
+
+    const closeBtn = toastEl.querySelector(".btn-close");
+    const removeToast = () => toastEl.remove();
+    closeBtn.addEventListener("click", removeToast);
+    container.appendChild(toastEl);
+
+    setTimeout(removeToast, 4000);
+  }
+
+  function ensureModalElement() {
+    let modalEl = document.getElementById("ff-shared-modal");
+    if (!modalEl) {
+      modalEl = document.createElement("div");
+      modalEl.id = "ff-shared-modal";
+      modalEl.className = "modal fade";
+      modalEl.tabIndex = -1;
+      modalEl.setAttribute("aria-hidden", "true");
+      modalEl.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+              <h5 class="modal-title fw-bold" id="ff-shared-modal-title">Modal</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="ff-shared-modal-body"></div>
+            <div class="modal-footer" id="ff-shared-modal-footer">
+              <button type="button" class="ff-btn ff-btn-outline" data-bs-dismiss="modal">Close</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modalEl);
+    }
+    return modalEl;
+  }
+
+  function openModal({ title, bodyHtml, confirmLabel = "", confirmClass = "ff-btn-primary", onConfirm = null }) {
+    const modalEl = ensureModalElement();
+    document.getElementById("ff-shared-modal-title").textContent = title;
+    document.getElementById("ff-shared-modal-body").innerHTML = bodyHtml;
+
+    const footerEl = document.getElementById("ff-shared-modal-footer");
+    footerEl.innerHTML = `<button type="button" class="ff-btn ff-btn-outline" data-bs-dismiss="modal">Close</button>`;
+
+    const bsModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+
+    if (confirmLabel) {
+      const confirmBtn = document.createElement("button");
+      confirmBtn.type = "button";
+      confirmBtn.className = `ff-btn ${confirmClass}`;
+      confirmBtn.textContent = confirmLabel;
+      confirmBtn.addEventListener("click", () => {
+        if (typeof onConfirm === "function") {
+          onConfirm(bsModal);
+        } else {
+          bsModal.hide();
+        }
+      });
+      footerEl.appendChild(confirmBtn);
+    }
+
+    bsModal.show();
+    return bsModal;
+  }
+
+  function setButtonLoading(button, isLoading, loadingText = "Loading...") {
+    if (!button) return;
+    if (isLoading) {
+      if (!button.dataset.originalHtml) {
+        button.dataset.originalHtml = button.innerHTML;
+      }
+      button.disabled = true;
+      button.innerHTML = `<span class="ff-spinner" aria-hidden="true"></span><span>${escapeHtml(loadingText)}</span>`;
+    } else if (button.dataset.originalHtml) {
+      button.disabled = false;
+      button.innerHTML = button.dataset.originalHtml;
+    }
+  }
+
+  function statusBadge(status) {
+    const map = {
+      APPROVED: ["ff-badge-success", "Approved"],
+      COMPLETED: ["ff-badge-success", "Completed"],
+      IN_PROGRESS: ["ff-badge-blue", "In Progress"],
+      PENDING: ["ff-badge-warning", "Pending"],
+      CHANGES_REQUESTED: ["ff-badge-warning", "Changes Requested"],
+      OVERDUE: ["ff-badge-danger", "Overdue"],
+      REJECTED: ["ff-badge-danger", "Rejected"],
+      DRAFT: ["ff-badge-neutral", "Draft"]
+    };
+    const [cls, label] = map[status] || ["ff-badge-neutral", status || "Unknown"];
+    return `<span class="ff-badge ${cls}">${escapeHtml(label)}</span>`;
+  }
+
+  function priorityBadge(priority) {
+    const map = {
+      URGENT: ["ff-badge-danger", "Urgent"],
+      HIGH: ["ff-badge-warning", "High"],
+      MEDIUM: ["ff-badge-blue", "Medium"],
+      LOW: ["ff-badge-neutral", "Low"]
+    };
+    const [cls, label] = map[priority] || ["ff-badge-neutral", priority || "Normal"];
+    return `<span class="ff-badge ${cls}">${escapeHtml(label)}</span>`;
+  }
+
+  function renderEmptyState({ title, description, actionHtml = "" }) {
+    return `
+      <div class="ff-empty-state">
+        <div class="ff-empty-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <path d="M3 10h18"></path>
+            <path d="M9 15h6"></path>
+          </svg>
+        </div>
+        <h6 class="fw-bold mb-1">${escapeHtml(title)}</h6>
+        <p class="text-secondary small mb-3 mx-auto" style="max-width: 420px;">${escapeHtml(description)}</p>
+        ${actionHtml}
+      </div>
+    `;
+  }
+
+  return {
+    escapeHtml,
+    toast,
+    openModal,
+    setButtonLoading,
+    statusBadge,
+    priorityBadge,
+    renderEmptyState
+  };
+})();

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlowForge — Configurable Workflow Automation &amp; SLA Platform</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="assets/css/theme.css" rel="stylesheet">
+  <link href="assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <!-- Navigation Bar -->
+  <nav class="navbar navbar-expand-lg ff-landing-nav sticky-top">
+    <div class="container py-1">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="index.html">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0D9488"/>
+          <path d="M9 11h10l4 5-4 5H9l4-5-4-5z" fill="#FFFFFF"/>
+        </svg>
+        <span>FlowForge</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#ffLandingNav" aria-controls="ffLandingNav" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="ffLandingNav">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-4 gap-lg-2">
+          <li class="nav-item"><a class="nav-link text-secondary fw-medium" href="#features">Features</a></li>
+          <li class="nav-item"><a class="nav-link text-secondary fw-medium" href="#workflow-demo">Workflow Demo</a></li>
+          <li class="nav-item"><a class="nav-link text-secondary fw-medium" href="#use-cases">Use Cases</a></li>
+          <li class="nav-item"><a class="nav-link text-secondary fw-medium" href="pages/components.html">UI Design System</a></li>
+        </ul>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="pages/login.html" class="ff-btn ff-btn-outline">Sign In</a>
+          <a href="pages/dashboard.html" class="ff-btn ff-btn-secondary">Live UI Shell</a>
+          <a href="pages/register.html" class="ff-btn ff-btn-primary">Get Started</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="ff-hero">
+    <div class="container">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-6">
+          <span class="ff-badge ff-badge-teal mb-3">Phase 1 UI Foundation • Modular SaaS Architecture</span>
+          <h1 class="ff-hero-title mb-3">Automate Approvals &amp; SLAs Without Writing Code.</h1>
+          <p class="lead text-secondary mb-4">
+            FlowForge gives colleges, offices, and growing organizations one reliable workspace to configure multi-step approvals, track deadlines, escalate overdue tasks, and maintain complete audit visibility.
+          </p>
+          <div class="d-flex flex-wrap gap-3 mb-4">
+            <a href="pages/dashboard.html" class="ff-btn ff-btn-primary ff-btn-lg">Explore Dashboard Shell</a>
+            <a href="#workflow-demo" class="ff-btn ff-btn-outline ff-btn-lg">Inspect Interactive Flow</a>
+          </div>
+          <div class="d-flex flex-wrap gap-4 small text-muted">
+            <span>✓ Role-Based Access</span>
+            <span>✓ Automated SLA Escalations</span>
+            <span>✓ Full Audit Trail</span>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="ff-card p-3 p-md-4 shadow-sm">
+            <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
+              <div>
+                <div class="fw-bold small text-uppercase text-muted">Sample Workspace Snapshot</div>
+                <div class="fw-bold">Purchase &amp; Campus Approvals</div>
+              </div>
+              <span class="ff-badge ff-badge-blue">UI Preview</span>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-4">
+                <div class="p-2 rounded border bg-light">
+                  <div class="text-muted" style="font-size: 0.72rem;">Active Flows</div>
+                  <div class="fw-bold fs-5">12</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 rounded border bg-light">
+                  <div class="text-muted" style="font-size: 0.72rem;">On-Time SLA</div>
+                  <div class="fw-bold fs-5 text-success">94.2%</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div class="p-2 rounded border bg-light">
+                  <div class="text-muted" style="font-size: 0.72rem;">Overdue</div>
+                  <div class="fw-bold fs-5 text-danger">2</div>
+                </div>
+              </div>
+            </div>
+            <div class="border rounded p-3 bg-white">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-semibold small">REQ-2026-0142 • Robotics Lab Equipment</span>
+                <span class="ff-badge ff-badge-warning">Pending Finance</span>
+              </div>
+              <div class="progress" style="height: 8px;" aria-label="Sample approval progress">
+                <div class="progress-bar" role="progressbar" style="width: 68%; background-color: #0D9488;" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100"></div>
+              </div>
+              <div class="d-flex justify-content-between small text-muted mt-2">
+                <span>Step 3 of 4</span>
+                <span>4h remaining before SLA escalation</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Features Section -->
+  <section id="features" class="ff-section ff-section-alt">
+    <div class="container">
+      <div class="text-center mx-auto mb-5" style="max-width: 640px;">
+        <span class="ff-badge ff-badge-blue mb-2">Core Platform Capabilities</span>
+        <h2 class="fw-bold mb-2">Built for Accountability &amp; Speed</h2>
+        <p class="text-secondary mb-0">Every workflow step, approval decision, reminder, and escalation is structured, traceable, and isolated by organization.</p>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-primary-soft); color: var(--ff-primary-text);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
+            </div>
+            <h5 class="fw-bold">No-Code Workflow Builder</h5>
+            <p class="text-secondary small mb-0">Configure Start, Approval, Condition, Notification, and End nodes with immutable published versions.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-info-soft); color: var(--ff-secondary);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+            <h5 class="fw-bold">Automated SLA Engine</h5>
+            <p class="text-secondary small mb-0">Monitor task deadlines, send timely reminders without duplicates, and escalate overdue items to managers.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-success-soft); color: var(--ff-success);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </div>
+            <h5 class="fw-bold">Tenant Isolation &amp; RBAC</h5>
+            <p class="text-secondary small mb-0">Strict Admin, Manager, Approver, and Requester roles scoped cleanly to each organization.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-warning-soft); color: var(--ff-warning);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+            </div>
+            <h5 class="fw-bold">Dynamic Request Forms</h5>
+            <p class="text-secondary small mb-0">Tailor request fields per workflow—leave dates, budget amounts, file attachments, and priority levels.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-info-soft); color: var(--ff-secondary);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line></svg>
+            </div>
+            <h5 class="fw-bold">Audit Trail &amp; Analytics</h5>
+            <p class="text-secondary small mb-0">Track turnaround times, approver workload, and every action recorded across the request lifecycle.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="ff-card h-100 p-4">
+            <div class="ff-stat-icon mb-3" style="background-color: var(--ff-primary-soft); color: var(--ff-primary-text);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z"></path></svg>
+            </div>
+            <h5 class="fw-bold">AI Workflow Copilot</h5>
+            <p class="text-secondary small mb-0">Draft workflows from plain-English descriptions with backend validation and mandatory human review.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Workflow Demonstration Section -->
+  <section id="workflow-demo" class="ff-section">
+    <div class="container">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <span class="ff-badge ff-badge-teal mb-2">Interactive SVG Preview</span>
+          <h2 class="fw-bold mb-2">See How a Workflow Routes Decisions</h2>
+          <p class="text-secondary mb-4">Click any node in the SVG diagram below to inspect how FlowForge routes requests, checks conditions, and enforces SLAs.</p>
+
+          <div class="ff-card p-3 p-md-4 bg-white">
+            <div class="overflow-auto">
+              <svg viewBox="0 0 680 220" class="w-100" style="min-width: 540px;" role="img" aria-label="Sample Approval Workflow Diagram">
+                <defs>
+                  <marker id="ff-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                    <path d="M0,0 L8,4 L0,8 Z" fill="#64748B"></path>
+                  </marker>
+                </defs>
+                <!-- Connectors -->
+                <line x1="115" y1="65" x2="155" y2="65" stroke="#64748B" stroke-width="2" marker-end="url(#ff-arrow)"></line>
+                <line x1="285" y1="65" x2="325" y2="65" stroke="#64748B" stroke-width="2" marker-end="url(#ff-arrow)"></line>
+                <line x1="455" y1="65" x2="505" y2="65" stroke="#64748B" stroke-width="2" marker-end="url(#ff-arrow)"></line>
+                <path d="M390 100 L390 165 L505 165" fill="none" stroke="#0284C7" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#ff-arrow)"></path>
+                <line x1="575" y1="100" x2="575" y2="132" stroke="#64748B" stroke-width="2" marker-end="url(#ff-arrow)"></line>
+
+                <text x="462" y="55" font-size="11" fill="#0F766E" font-weight="600">&gt; ₹10k</text>
+                <text x="400" y="154" font-size="11" fill="#0284C7" font-weight="600">&lt;= ₹10k</text>
+
+                <!-- Node 1: Start -->
+                <g class="ff-wf-node" data-step="start" tabindex="0">
+                  <rect x="15" y="35" width="100" height="60" rx="10" fill="#F0FDFA" stroke="#0D9488" stroke-width="1.5"></rect>
+                  <text x="65" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Start</text>
+                  <text x="65" y="77" text-anchor="middle" font-size="10" fill="#475569">Submit Form</text>
+                </g>
+                <!-- Node 2: Dept Approval -->
+                <g class="ff-wf-node" data-step="dept" tabindex="0">
+                  <rect x="160" y="35" width="125" height="60" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"></rect>
+                  <text x="222" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Dept Head</text>
+                  <text x="222" y="77" text-anchor="middle" font-size="10" fill="#475569">Approval • 24h SLA</text>
+                </g>
+                <!-- Node 3: Condition -->
+                <g class="ff-wf-node" data-step="condition" tabindex="0">
+                  <rect x="330" y="35" width="125" height="60" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"></rect>
+                  <text x="392" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Condition</text>
+                  <text x="392" y="77" text-anchor="middle" font-size="10" fill="#075985">Check Amount</text>
+                </g>
+                <!-- Node 4: Finance -->
+                <g class="ff-wf-node" data-step="finance" tabindex="0">
+                  <rect x="510" y="35" width="135" height="60" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"></rect>
+                  <text x="577" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">Finance Review</text>
+                  <text x="577" y="77" text-anchor="middle" font-size="10" fill="#475569">Approval • 48h SLA</text>
+                </g>
+                <!-- Node 5: End -->
+                <g class="ff-wf-node" data-step="end" tabindex="0">
+                  <rect x="510" y="138" width="135" height="58" rx="10" fill="#0F172A" stroke="#0F172A" stroke-width="1.5"></rect>
+                  <text x="577" y="163" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">Notify &amp; End</text>
+                  <text x="577" y="180" text-anchor="middle" font-size="10" fill="#CBD5E1">Email + Audit Log</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="ff-card p-4">
+            <span class="ff-badge ff-badge-teal mb-2" id="ff-demo-badge">APPROVAL NODE</span>
+            <h4 class="fw-bold mb-3" id="ff-demo-title">2. Department Head Review</h4>
+            <dl class="row small mb-3">
+              <dt class="col-4 text-muted">Assigned To</dt>
+              <dd class="col-8 fw-semibold" id="ff-demo-role">Manager / Dept Head</dd>
+              <dt class="col-4 text-muted">SLA Rule</dt>
+              <dd class="col-8 fw-semibold" id="ff-demo-sla">24h Target • Reminder at 18h</dd>
+            </dl>
+            <div class="p-3 rounded bg-light border small text-secondary mb-3" id="ff-demo-rule">
+              Routes automatically to the requester's department manager.
+            </div>
+            <a href="pages/dashboard.html" class="ff-btn ff-btn-primary w-100">Open Full Dashboard Preview</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Use Cases Section -->
+  <section id="use-cases" class="ff-section ff-section-alt">
+    <div class="container">
+      <div class="text-center mx-auto mb-5" style="max-width: 620px;">
+        <span class="ff-badge ff-badge-neutral mb-2">Built for Real Organizations</span>
+        <h2 class="fw-bold mb-2">Common Workflows Out of the Box</h2>
+        <p class="text-secondary mb-0">Start from reusable templates across campus administration, IT operations, finance, and HR.</p>
+      </div>
+      <div class="row g-3">
+        <div class="col-sm-6 col-lg-3">
+          <div class="ff-card p-3 h-100">
+            <div class="fw-bold mb-1">College Leave &amp; Events</div>
+            <p class="text-secondary small mb-0">Faculty advisor, HOD, and dean sign-offs with clear deadline reminders.</p>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="ff-card p-3 h-100">
+            <div class="fw-bold mb-1">Purchase &amp; Expenses</div>
+            <p class="text-secondary small mb-0">Conditional routing based on budget thresholds and invoice attachments.</p>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="ff-card p-3 h-100">
+            <div class="fw-bold mb-1">IT &amp; Equipment Tickets</div>
+            <p class="text-secondary small mb-0">Priority task queues with automatic manager escalation on SLA breach.</p>
+          </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <div class="ff-card p-3 h-100">
+            <div class="fw-bold mb-1">Employee Onboarding</div>
+            <p class="text-secondary small mb-0">Standardized document verification and equipment provisioning checklists.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="ff-footer">
+    <div class="container">
+      <div class="row g-4 align-items-center">
+        <div class="col-md-6">
+          <div class="d-flex align-items-center gap-2 fw-bold text-white mb-2">
+            <svg width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <rect width="32" height="32" rx="8" fill="#0D9488"/>
+              <path d="M9 11h10l4 5-4 5H9l4-5-4-5z" fill="#FFFFFF"/>
+            </svg>
+            <span>FlowForge</span>
+          </div>
+          <p class="small mb-0 text-white-50">Configurable Workflow Automation &amp; SLA Management Platform. Phase 1 UI Shell Preview (backend services connect in Phases 2–12).</p>
+        </div>
+        <div class="col-md-6 text-md-end">
+          <div class="d-flex flex-wrap justify-content-md-end gap-3 small">
+            <a class="text-white-50" href="pages/login.html">Login</a>
+            <a class="text-white-50" href="pages/register.html">Register</a>
+            <a class="text-white-50" href="pages/dashboard.html">Dashboard Shell</a>
+            <a class="text-white-50" href="pages/components.html">UI Design System</a>
+            <a class="text-white-50" href="https://github.com/ananyajain327/FlowForge" target="_blank" rel="noopener noreferrer">GitHub</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/pages/landing.js"></script>
+</body>
+</html>

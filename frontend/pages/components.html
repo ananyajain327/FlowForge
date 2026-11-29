@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UI Design System — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ff-app-shell">
+    <div id="ff-shell-sidebar"></div>
+
+    <div class="ff-main-wrapper">
+      <div id="ff-shell-topbar"></div>
+
+      <main class="ff-main-content">
+        <div class="ff-page-header">
+          <div>
+            <h2 class="h4 fw-bold mb-0">FlowForge UI Design System</h2>
+            <p class="ff-page-subtitle">Reusable buttons, cards, badges, forms, tables, modals, toasts, loading states, and empty states.</p>
+          </div>
+          <a href="dashboard.html" class="ff-btn ff-btn-outline">Back to Dashboard</a>
+        </div>
+
+        <div class="row g-4">
+          <!-- Buttons & Badges -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Buttons &amp; Status Badges</h3>
+              </div>
+              <div class="ff-card-body">
+                <div class="small fw-semibold text-muted mb-2">Button Variants</div>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                  <button type="button" class="ff-btn ff-btn-primary">Primary Teal</button>
+                  <button type="button" class="ff-btn ff-btn-secondary">Secondary Blue</button>
+                  <button type="button" class="ff-btn ff-btn-outline">Outline</button>
+                  <button type="button" class="ff-btn ff-btn-ghost">Ghost</button>
+                  <button type="button" class="ff-btn ff-btn-danger">Danger</button>
+                  <button type="button" class="ff-btn ff-btn-primary" id="ff-demo-loading-btn">Test Loading</button>
+                </div>
+
+                <div class="small fw-semibold text-muted mb-2">Semantic Badges</div>
+                <div class="d-flex flex-wrap gap-2">
+                  <span class="ff-badge ff-badge-teal">Active</span>
+                  <span class="ff-badge ff-badge-blue">In Progress</span>
+                  <span class="ff-badge ff-badge-success">Approved</span>
+                  <span class="ff-badge ff-badge-warning">Pending SLA</span>
+                  <span class="ff-badge ff-badge-danger">Overdue</span>
+                  <span class="ff-badge ff-badge-neutral">Draft</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Toasts & Modals -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Toasts &amp; Modals</h3>
+              </div>
+              <div class="ff-card-body">
+                <div class="small fw-semibold text-muted mb-2">Toast Notifications</div>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                  <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-toast-type="success">Success Toast</button>
+                  <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-toast-type="info">Info Toast</button>
+                  <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-toast-type="warning">Warning Toast</button>
+                  <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-toast-type="danger">Alert Toast</button>
+                </div>
+
+                <div class="small fw-semibold text-muted mb-2">Reusable Dialogs</div>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="ff-btn ff-btn-secondary ff-btn-sm" id="ff-demo-info-modal">Open Info Modal</button>
+                  <button type="button" class="ff-btn ff-btn-danger ff-btn-sm" id="ff-demo-confirm-modal">Open Confirm Modal</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Controls -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Accessible Form Controls</h3>
+              </div>
+              <div class="ff-card-body">
+                <form id="ff-demo-form" novalidate>
+                  <div class="mb-3">
+                    <label for="demo-wf-name" class="ff-form-label">Workflow Name</label>
+                    <input type="text" id="demo-wf-name" class="form-control ff-form-control" placeholder="e.g. Purchase Approval" required>
+                    <div class="invalid-feedback">Workflow name is required.</div>
+                  </div>
+                  <div class="row g-3 mb-3">
+                    <div class="col-sm-6">
+                      <label for="demo-dept" class="ff-form-label">Department</label>
+                      <select id="demo-dept" class="form-select ff-form-select" required>
+                        <option value="">Choose...</option>
+                        <option>Computer Science</option>
+                        <option>Finance</option>
+                        <option>IT Operations</option>
+                      </select>
+                      <div class="invalid-feedback">Select a department.</div>
+                    </div>
+                    <div class="col-sm-6">
+                      <label for="demo-sla" class="ff-form-label">SLA Target (Hours)</label>
+                      <input type="number" id="demo-sla" class="form-control ff-form-control" value="24" min="1" required>
+                    </div>
+                  </div>
+                  <button type="submit" class="ff-btn ff-btn-primary">Validate Form</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Loading Skeletons & Empty States -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Loading Skeletons &amp; Empty State</h3>
+              </div>
+              <div class="ff-card-body d-flex flex-column gap-3">
+                <div class="p-3 border rounded bg-white">
+                  <div class="small fw-semibold text-muted mb-2">Skeleton Card Placeholder</div>
+                  <div class="ff-skeleton mb-2" style="height: 16px; width: 60%;"></div>
+                  <div class="ff-skeleton mb-2" style="height: 12px; width: 90%;"></div>
+                  <div class="ff-skeleton" style="height: 12px; width: 45%;"></div>
+                </div>
+                <div id="ff-demo-empty-host"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/pages/components-demo.js"></script>
+</body>
+</html>
