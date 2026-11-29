@@ -246,5 +246,24 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  document.getElementById("ff-check-health-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    window.FlowUI.setButtonLoading(btn, true, "Checking...");
+    try {
+      const res = await window.FlowApi.checkHealth();
+      const dbStatus = res?.data?.databaseStatus || "UNKNOWN";
+      const dbProduct = res?.data?.databaseProduct || "DB";
+      window.FlowUI.toast(`${res.message} (${dbProduct}: ${dbStatus})`, "success", "Backend Connected");
+    } catch (err) {
+      window.FlowUI.toast(
+        `Backend unreachable at ${window.FlowConfig?.apiBaseUrl || "localhost:8080"} (${err.message}). Start Spring Boot to verify live API connectivity.`,
+        "warning",
+        "Backend Offline"
+      );
+    } finally {
+      window.FlowUI.setButtonLoading(btn, false);
+    }
+  });
+
   renderTable();
 });

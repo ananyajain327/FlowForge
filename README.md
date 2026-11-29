@@ -90,8 +90,8 @@ FlowForge/
 ## Development Roadmap
 
 - [x] **Phase 0**: Repository initialization, architecture, database plan, API conventions & docs
-- [ ] **Phase 1**: UI design system & frontend shell
-- [ ] **Phase 2**: Spring Boot foundation & MySQL + Flyway setup
+- [x] **Phase 1**: UI design system & frontend shell
+- [x] **Phase 2**: Spring Boot foundation & MySQL + Flyway setup (`V1` schema, `/api/v1/health`, Swagger)
 - [ ] **Phase 3**: Authentication & RBAC
 - [ ] **Phase 4**: Organization, department & user management
 - [ ] **Phase 5**: Workflow creation, configuration & SVG visualizer
@@ -105,3 +105,64 @@ FlowForge/
 - [ ] **Phase 13**: Advanced features (parallel approvals, hash-chained audit logs, AI summaries)
 - [ ] **Phase 14**: Testing & security hardening
 - [ ] **Phase 15**: Docker deployment & final documentation
+
+---
+
+## Backend Setup & Running Locally (Phase 2)
+
+### Prerequisites
+- **Java JDK 21** (`JAVA_HOME` configured)
+- **MySQL Server 8.x** running locally on port `3306`
+- **Maven Wrapper** (`backend/mvnw.cmd` on Windows / `backend/mvnw` on Linux/macOS) or Apache Maven 3.9+
+
+### 1. Create the MySQL Database
+Run in MySQL Workbench or MySQL CLI:
+
+```sql
+CREATE DATABASE IF NOT EXISTS flowforge_db
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
+
+*(Optional dedicated local user)*:
+```sql
+CREATE USER 'flowforge_user'@'localhost' IDENTIFIED BY 'your_strong_local_password';
+GRANT ALL PRIVILEGES ON flowforge_db.* TO 'flowforge_user'@'localhost';
+FLUSH PRIVILEGES;
+```
+
+### 2. Configure Environment Variables
+Copy `.env.example` to `.env` (never commit `.env`) or export these variables in your PowerShell session before starting the backend:
+
+```powershell
+$env:DB_HOST = "localhost"
+$env:DB_PORT = "3306"
+$env:DB_NAME = "flowforge_db"
+$env:DB_USERNAME = "flowforge_user"
+$env:DB_PASSWORD = "your_strong_local_password"
+```
+
+### 3. Run Tests & Start the Backend
+```powershell
+cd backend
+.\mvnw.cmd test
+.\mvnw.cmd spring-boot:run
+```
+
+On startup, Flyway automatically executes `V1__create_initial_schema.sql` (creating `organizations`, `departments`, `users`, `roles`, `user_roles` and seeding the 4 core roles).
+
+### 4. Verify Endpoints
+- **Health Check**: `GET http://localhost:8080/api/v1/health`
+  ```json
+  {
+    "success": true,
+    "message": "FlowForge backend is running",
+    "data": {
+      "status": "UP",
+      "application": "FlowForge",
+      "databaseStatus": "UP",
+      "databaseProduct": "MySQL"
+    }
+  }
+  ```
+- **Swagger / OpenAPI UI**: `http://localhost:8080/swagger-ui.html`

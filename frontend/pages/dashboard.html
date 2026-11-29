@@ -19,9 +19,12 @@
       <main class="ff-main-content">
         <div class="ff-preview-banner">
           <div>
-            <strong>Phase 1 UI Shell Preview:</strong> Showing realistic sample data for layout &amp; component verification. Real database &amp; API wiring begins in Phase 2–3.
+            <strong>UI Shell Preview (Phase 2 Backend Ready):</strong> Sample preview data is displayed below. Use <em>Check Backend Health</em> to test your local Spring Boot API.
           </div>
-          <a href="components.html" class="ff-btn ff-btn-outline ff-btn-sm">Inspect Design System</a>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ff-btn ff-btn-secondary ff-btn-sm" id="ff-check-health-btn">Check Backend Health</button>
+            <a href="components.html" class="ff-btn ff-btn-outline ff-btn-sm">Inspect Design System</a>
+          </div>
         </div>
 
         <div class="ff-page-header">
@@ -191,6 +194,8 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/api.js"></script>
   <script src="../assets/js/ui.js"></script>
   <script src="../assets/js/shell.js"></script>
   <script src="../assets/js/pages/dashboard.js"></script>
