@@ -46,6 +46,7 @@ Backend (Java 21 + Spring Boot 3.x)
 For full details, see:
 - [Architecture Guide](docs/architecture.md)
 - [Authentication & RBAC Guide](docs/authentication.md)
+- [Organization, Department & User Management Guide](docs/organization-management.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -94,7 +95,7 @@ FlowForge/
 - [x] **Phase 1**: UI design system & frontend shell
 - [x] **Phase 2**: Spring Boot foundation & MySQL + Flyway setup (`V1` schema, `/api/v1/health`, Swagger)
 - [x] **Phase 3**: Authentication & RBAC (Spring Security, BCrypt, stateless JWT + revocation, `/api/v1/auth/*`, `/api/v1/users/me`)
-- [ ] **Phase 4**: Organization, department & user management
+- [x] **Phase 4**: Organization, department & user management (Organizations, Departments, User Admin, Invitations, Tenant Isolation, Admin Dashboard)
 - [ ] **Phase 5**: Workflow creation, configuration & SVG visualizer
 - [ ] **Phase 6**: Workflow execution engine
 - [ ] **Phase 7**: Request & task management

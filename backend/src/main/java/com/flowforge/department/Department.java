@@ -2,6 +2,7 @@ package com.flowforge.department;
 
 import com.flowforge.common.entity.BaseEntity;
 import com.flowforge.organization.Organization;
+import com.flowforge.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -37,6 +38,13 @@ public class Department extends BaseEntity {
 
     @Column(name = "code", nullable = false, length = 50)
     private String code;
+
+    @Column(name = "description", length = 500)
+    private String description;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "manager_user_id")
+    private User manager;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)

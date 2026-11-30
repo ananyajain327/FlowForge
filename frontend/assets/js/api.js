@@ -1,5 +1,5 @@
 /**
- * FlowForge Centralized API Client (Phase 3)
+ * FlowForge Centralized API Client (Phase 4)
  * Automatically attaches JWT Bearer tokens and normalizes backend ApiResponse errors.
  */
 window.FlowApi = (() => {
@@ -11,6 +11,17 @@ window.FlowApi = (() => {
       this.errorCode = errorCode;
       this.fieldErrors = fieldErrors;
     }
+  }
+
+  function buildQueryString(params = {}) {
+    const searchParams = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && String(value).trim() !== "") {
+        searchParams.set(key, String(value).trim());
+      }
+    });
+    const qs = searchParams.toString();
+    return qs ? `?${qs}` : "";
   }
 
   async function request(path, options = {}) {
@@ -48,7 +59,8 @@ window.FlowApi = (() => {
         window.FlowAuth.clearSession();
         const isAuthPage =
           window.location.pathname.endsWith("/login.html") ||
-          window.location.pathname.endsWith("/register.html");
+          window.location.pathname.endsWith("/register.html") ||
+          window.location.pathname.endsWith("/accept-invite.html");
         if (!isAuthPage) {
           window.location.replace("login.html?expired=1");
         }
@@ -84,6 +96,7 @@ window.FlowApi = (() => {
     return request("/auth/logout", { method: "POST" });
   }
 
+  // User Profile & Management
   function getCurrentUser() {
     return request("/users/me", { method: "GET" });
   }
@@ -95,6 +108,138 @@ window.FlowApi = (() => {
     });
   }
 
+  function listUsers(params = {}) {
+    return request(`/users${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getUser(id) {
+    return request(`/users/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function updateUser(id, body) {
+    return request(`/users/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateUserStatus(id, active) {
+    return request(`/users/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ active })
+    });
+  }
+
+  function assignUserDepartment(id, departmentId) {
+    return request(`/users/${encodeURIComponent(id)}/department`, {
+      method: "PATCH",
+      body: JSON.stringify({ departmentId: departmentId || null })
+    });
+  }
+
+  function updateUserRoles(id, roles) {
+    return request(`/users/${encodeURIComponent(id)}/roles`, {
+      method: "PATCH",
+      body: JSON.stringify({ roles })
+    });
+  }
+
+  // Organizations
+  function getMyOrganization() {
+    return request("/organizations/me", { method: "GET" });
+  }
+
+  function getMyOrganizationDashboard() {
+    return request("/organizations/me/dashboard", { method: "GET" });
+  }
+
+  function getOrganization(id) {
+    return request(`/organizations/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createOrganization(body) {
+    return request("/organizations", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateOrganization(id, body) {
+    return request(`/organizations/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  // Departments
+  function listDepartments(params = {}) {
+    return request(`/departments${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getDepartment(id) {
+    return request(`/departments/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createDepartment(body) {
+    return request("/departments", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateDepartment(id, body) {
+    return request(`/departments/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateDepartmentStatus(id, status) {
+    return request(`/departments/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    });
+  }
+
+  function getDepartmentUsers(id) {
+    return request(`/departments/${encodeURIComponent(id)}/users`, { method: "GET" });
+  }
+
+  function getDepartmentStats(id) {
+    return request(`/departments/${encodeURIComponent(id)}/stats`, { method: "GET" });
+  }
+
+  // Invitations
+  function createInvitation(body) {
+    return request("/invitations", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function listInvitations(params = {}) {
+    return request(`/invitations${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function validateInvitation(token) {
+    return request(`/invitations/validate${buildQueryString({ token })}`, {
+      method: "GET",
+      skipAuth: true
+    });
+  }
+
+  function acceptInvitation(body) {
+    return request("/invitations/accept", {
+      method: "POST",
+      body: JSON.stringify(body),
+      skipAuth: true
+    });
+  }
+
+  function revokeInvitation(id) {
+    return request(`/invitations/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
   return {
     ApiError,
     request,
@@ -103,6 +248,29 @@ window.FlowApi = (() => {
     login,
     logout,
     getCurrentUser,
-    updateCurrentUser
+    updateCurrentUser,
+    listUsers,
+    getUser,
+    updateUser,
+    updateUserStatus,
+    assignUserDepartment,
+    updateUserRoles,
+    getMyOrganization,
+    getMyOrganizationDashboard,
+    getOrganization,
+    createOrganization,
+    updateOrganization,
+    listDepartments,
+    getDepartment,
+    createDepartment,
+    updateDepartment,
+    updateDepartmentStatus,
+    getDepartmentUsers,
+    getDepartmentStats,
+    createInvitation,
+    listInvitations,
+    validateInvitation,
+    acceptInvitation,
+    revokeInvitation
   };
 })();

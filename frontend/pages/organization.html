@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Organization Settings — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ff-app-shell">
+    <div id="ff-shell-sidebar"></div>
+
+    <div class="ff-main-wrapper">
+      <div id="ff-shell-topbar"></div>
+
+      <main class="ff-main-content">
+        <div class="ff-page-header">
+          <div>
+            <h2 class="h4 fw-bold mb-0">Organization Settings</h2>
+            <p class="ff-page-subtitle">Manage your organization identity, contact details, and tenant status.</p>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="ff-btn ff-btn-outline d-none" id="ff-create-org-btn">+ New Organization</button>
+          </div>
+        </div>
+
+        <div id="ff-org-alert" class="alert d-none" role="alert"></div>
+
+        <!-- Summary Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-xl-3">
+            <div class="ff-card ff-stat-card h-100">
+              <div class="ff-stat-label">Organization Status</div>
+              <div class="mt-2" id="ff-org-status-badge">—</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-3">
+            <div class="ff-card ff-stat-card h-100">
+              <div class="ff-stat-label">Members</div>
+              <div class="ff-stat-value" id="ff-org-total-users">—</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-3">
+            <div class="ff-card ff-stat-card h-100">
+              <div class="ff-stat-label">Departments</div>
+              <div class="ff-stat-value" id="ff-org-total-depts">—</div>
+            </div>
+          </div>
+          <div class="col-sm-6 col-xl-3">
+            <div class="ff-card ff-stat-card h-100">
+              <div class="ff-stat-label">Created</div>
+              <div class="small fw-semibold mt-2" id="ff-org-created-at">—</div>
+              <div class="text-muted" style="font-size: 0.75rem;" id="ff-org-updated-at"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Settings Form -->
+        <div class="ff-card">
+          <div class="ff-card-header">
+            <div>
+              <h3 class="ff-card-title">Organization Profile &amp; Configuration</h3>
+              <div class="small text-muted" id="ff-org-access-note">Loading permissions...</div>
+            </div>
+            <span class="ff-badge ff-badge-neutral" id="ff-org-id-pill"></span>
+          </div>
+          <div class="ff-card-body">
+            <form id="ff-org-form" novalidate>
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label for="org-name" class="ff-form-label">Organization Name</label>
+                  <input type="text" id="org-name" class="form-control ff-form-control" required minlength="2" maxlength="150">
+                  <div class="invalid-feedback">Organization name must be 2–150 characters.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label for="org-slug" class="ff-form-label">Organization Slug</label>
+                  <input type="text" id="org-slug" class="form-control ff-form-control" pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$" maxlength="100" placeholder="apex-institute">
+                  <div class="invalid-feedback">Use lowercase letters, numbers, and single hyphens only.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label for="org-email" class="ff-form-label">Organization Email</label>
+                  <input type="email" id="org-email" class="form-control ff-form-control" maxlength="190" placeholder="admin@organization.edu">
+                  <div class="invalid-feedback">Please enter a valid email address.</div>
+                </div>
+
+                <div class="col-md-6">
+                  <label for="org-phone" class="ff-form-label">Contact Information (Optional)</label>
+                  <input type="text" id="org-phone" class="form-control ff-form-control" maxlength="40" placeholder="+91 98765 43210">
+                </div>
+
+                <div class="col-md-6">
+                  <label for="org-industry" class="ff-form-label">Industry / Type (Optional)</label>
+                  <input type="text" id="org-industry" class="form-control ff-form-control" maxlength="100" placeholder="Higher Education, SaaS, Healthcare...">
+                </div>
+
+                <div class="col-md-6">
+                  <label for="org-status" class="ff-form-label">Status</label>
+                  <select id="org-status" class="form-select ff-form-select">
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="SUSPENDED">SUSPENDED</option>
+                  </select>
+                </div>
+
+                <div class="col-12">
+                  <label for="org-description" class="ff-form-label">Description</label>
+                  <textarea id="org-description" class="form-control ff-form-control" rows="3" maxlength="500" placeholder="Brief summary of your organization workspace"></textarea>
+                </div>
+
+                <div class="col-12 d-flex justify-content-end gap-2 pt-2" id="ff-org-actions">
+                  <button type="button" class="ff-btn ff-btn-outline" id="ff-org-reset-btn">Reset</button>
+                  <button type="submit" class="ff-btn ff-btn-primary" id="ff-org-save-btn">Save Organization Settings</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/pages/organization.js"></script>
+</body>
+</html>

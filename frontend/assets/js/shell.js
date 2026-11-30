@@ -8,7 +8,17 @@ window.FlowShell = (() => {
       label: "Workspace",
       items: [
         { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "grid" },
+        { id: "profile", label: "My Profile", href: "profile.html", icon: "user" },
         { id: "components", label: "UI Design System", href: "components.html", icon: "layers", pill: "UI Kit" }
+      ]
+    },
+    {
+      label: "Organization & People",
+      items: [
+        { id: "organization", label: "Organization", href: "organization.html", icon: "building" },
+        { id: "departments", label: "Departments", href: "departments.html", icon: "briefcase" },
+        { id: "users", label: "Users", href: "users.html", icon: "users", roles: ["ADMIN", "MANAGER"] },
+        { id: "invitations", label: "Invitations", href: "invitations.html", icon: "mail", roles: ["ADMIN"] }
       ]
     },
     {
@@ -25,8 +35,7 @@ window.FlowShell = (() => {
       items: [
         { id: "analytics", label: "Analytics", href: "module-preview.html?module=analytics", icon: "bar-chart" },
         { id: "audit", label: "Audit Logs", href: "module-preview.html?module=audit", icon: "shield" },
-        { id: "ai", label: "AI Copilot", href: "module-preview.html?module=ai", icon: "sparkles" },
-        { id: "users", label: "Users & Orgs", href: "module-preview.html?module=users", icon: "users" }
+        { id: "ai", label: "AI Copilot", href: "module-preview.html?module=ai", icon: "sparkles" }
       ]
     }
   ];
@@ -59,7 +68,11 @@ window.FlowShell = (() => {
       "bar-chart": '<line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line>',
       shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>',
       sparkles: '<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z"></path><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"></path>',
-      users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>'
+      users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path>',
+      user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
+      building: '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><path d="M9 22v-4h6v4"></path><path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M12 6h.01"></path><path d="M12 10h.01"></path><path d="M12 14h.01"></path><path d="M16 10h.01"></path><path d="M16 14h.01"></path><path d="M8 10h.01"></path><path d="M8 14h.01"></path>',
+      briefcase: '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>',
+      mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>'
     };
     const path = icons[name] || icons.grid;
     return `<svg class="ff-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -107,8 +120,13 @@ window.FlowShell = (() => {
     const { escapeHtml } = window.FlowUI;
 
     if (sidebarHost) {
+      const userRoles = user?.roles || [];
       const navHtml = NAV_GROUPS.map((group) => {
-        const links = group.items
+        const visibleItems = group.items.filter(
+          (item) => !item.roles || item.roles.some((r) => userRoles.includes(r))
+        );
+        if (visibleItems.length === 0) return "";
+        const links = visibleItems
           .map((item) => {
             const activeClass = item.id === activeId ? "active" : "";
             const pillHtml = item.pill
@@ -142,7 +160,7 @@ window.FlowShell = (() => {
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
               <div class="fw-semibold text-white" data-ff-user-org></div>
-              <div>Phase 3 • JWT Auth Active</div>
+              <div>Phase 4 • Org &amp; User Mgmt</div>
             </div>
           </div>
         </aside>
@@ -211,8 +229,9 @@ window.FlowShell = (() => {
                 </li>
                 ${
                   user
-                    ? `<li><button type="button" class="dropdown-item small" id="ff-edit-profile-btn">Edit Profile Name</button></li>
-                       <li><a class="dropdown-item small" href="module-preview.html?module=settings">User Settings (Phase 4+)</a></li>
+                    ? `<li><a class="dropdown-item small" href="profile.html">My Profile</a></li>
+                       <li><button type="button" class="dropdown-item small" id="ff-edit-profile-btn">Quick Edit Name</button></li>
+                       <li><a class="dropdown-item small" href="organization.html">Organization Details</a></li>
                        <li><hr class="dropdown-divider"></li>
                        <li><button type="button" class="dropdown-item small text-danger" id="ff-logout-btn">Sign Out</button></li>`
                     : `<li><a class="dropdown-item small fw-semibold" href="login.html">Sign In</a></li>

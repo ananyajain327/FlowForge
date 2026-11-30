@@ -23,6 +23,18 @@ public class Organization extends BaseEntity {
     @Column(name = "slug", nullable = false, unique = true, length = 100)
     private String slug;
 
+    @Column(name = "description", length = 500)
+    private String description;
+
+    @Column(name = "contact_email", length = 190)
+    private String contactEmail;
+
+    @Column(name = "contact_phone", length = 40)
+    private String contactPhone;
+
+    @Column(name = "industry", length = 100)
+    private String industry;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private OrganizationStatus status = OrganizationStatus.ACTIVE;

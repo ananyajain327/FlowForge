@@ -69,6 +69,17 @@ window.FlowAuth = (() => {
     return Boolean(getToken());
   }
 
+  function hasRole(roleName) {
+    const user = getUser();
+    return Boolean(user?.roles?.includes(roleName));
+  }
+
+  function hasAnyRole(roleNames) {
+    const user = getUser();
+    if (!user?.roles?.length) return false;
+    return roleNames.some((role) => user.roles.includes(role));
+  }
+
   function requireAuth(loginPath = "login.html") {
     if (!isAuthenticated()) {
       window.location.replace(loginPath);
@@ -105,6 +116,8 @@ window.FlowAuth = (() => {
     getUser,
     setUser,
     isAuthenticated,
+    hasRole,
+    hasAnyRole,
     requireAuth,
     redirectIfAuthenticated,
     logout

@@ -46,9 +46,13 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers(HttpMethod.POST,
                     AppConstants.API_V1_PREFIX + "/auth/register",
-                    AppConstants.API_V1_PREFIX + "/auth/login"
+                    AppConstants.API_V1_PREFIX + "/auth/login",
+                    AppConstants.API_V1_PREFIX + "/invitations/accept"
                 ).permitAll();
-                auth.requestMatchers(HttpMethod.GET, AppConstants.API_V1_PREFIX + "/health").permitAll();
+                auth.requestMatchers(HttpMethod.GET,
+                    AppConstants.API_V1_PREFIX + "/health",
+                    AppConstants.API_V1_PREFIX + "/invitations/validate"
+                ).permitAll();
                 if (openApiEnabled) {
                     auth.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll();
                 }

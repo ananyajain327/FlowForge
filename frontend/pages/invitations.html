@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invitations — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ff-app-shell">
+    <div id="ff-shell-sidebar"></div>
+
+    <div class="ff-main-wrapper">
+      <div id="ff-shell-topbar"></div>
+
+      <main class="ff-main-content">
+        <div class="ff-page-header">
+          <div>
+            <h2 class="h4 fw-bold mb-0">Organization Invitations</h2>
+            <p class="ff-page-subtitle">Invite users into your organization with a specific department and role.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-new-invite-btn">+ Invite User</button>
+          </div>
+        </div>
+
+        <div id="ff-invite-alert" class="alert alert-danger d-none" role="alert"></div>
+        <div id="ff-invite-forbidden" class="d-none"></div>
+
+        <!-- Development Preview Link Banner (shown when an invitation is created) -->
+        <div id="ff-invite-dev-preview" class="ff-card mb-4 border-primary d-none">
+          <div class="ff-card-header">
+            <div>
+              <h3 class="ff-card-title">Development Invitation Preview Link</h3>
+              <div class="small text-muted">Email delivery is not configured yet (Phase 10). Share this one-time link directly during local development.</div>
+            </div>
+            <button type="button" class="btn-close" id="ff-close-preview-btn" aria-label="Close preview"></button>
+          </div>
+          <div class="ff-card-body">
+            <div class="mb-2 small">
+              Invited: <strong id="ff-preview-email"></strong> • Role: <span class="ff-badge ff-badge-teal" id="ff-preview-role"></span>
+            </div>
+            <div class="input-group mb-2">
+              <input type="text" id="ff-preview-link-input" class="form-control ff-form-control" readonly>
+              <button type="button" class="ff-btn ff-btn-outline" id="ff-copy-invite-link-btn">Copy Link</button>
+              <a href="#" target="_blank" rel="noopener noreferrer" class="ff-btn ff-btn-primary" id="ff-open-invite-link-btn">Open Page</a>
+            </div>
+            <div class="small text-muted">Expires at: <span id="ff-preview-expires"></span></div>
+          </div>
+        </div>
+
+        <div class="ff-card" id="ff-invite-card">
+          <div class="ff-card-header">
+            <div>
+              <h3 class="ff-card-title">Invitation History</h3>
+              <div class="small text-muted">Track pending, accepted, expired, and revoked invitations.</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <input type="search" id="ff-invite-search" class="form-control ff-form-control form-control-sm" style="width: 210px;" placeholder="Search email...">
+              <select id="ff-invite-status" class="form-select ff-form-select form-select-sm" style="width: 155px;" aria-label="Filter by invitation status">
+                <option value="">All Statuses</option>
+                <option value="PENDING">Pending</option>
+                <option value="ACCEPTED">Accepted</option>
+                <option value="EXPIRED">Expired</option>
+                <option value="REVOKED">Revoked</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="ff-card-body p-0">
+            <div class="ff-table-wrap" id="ff-invite-table-wrap">
+              <table class="ff-table">
+                <thead>
+                  <tr>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Invited By</th>
+                    <th>Expires</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ff-invite-tbody"></tbody>
+              </table>
+            </div>
+            <div class="p-3 d-none" id="ff-invite-empty"></div>
+            <div class="px-3 pb-3" id="ff-invite-pagination"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/pages/invitations.js"></script>
+</body>
+</html>

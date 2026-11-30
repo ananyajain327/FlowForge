@@ -6,6 +6,7 @@ import com.flowforge.auth.dto.RegisterRequest;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.InvalidCredentialsException;
+import com.flowforge.common.util.SlugUtils;
 import com.flowforge.organization.Organization;
 import com.flowforge.organization.OrganizationRepository;
 import com.flowforge.organization.OrganizationStatus;
@@ -148,16 +149,7 @@ public class AuthenticationService {
     }
 
     private String generateUniqueSlug(String organizationName) {
-        String base = organizationName.trim()
-            .toLowerCase(Locale.ROOT)
-            .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("^-+|-+$", "");
-        if (base.isEmpty()) {
-            base = "org";
-        }
-        if (base.length() > 80) {
-            base = base.substring(0, 80);
-        }
+        String base = SlugUtils.toSlugBase(organizationName, "org", 80);
         if (!organizationRepository.existsBySlugIgnoreCase(base)) {
             return base;
         }

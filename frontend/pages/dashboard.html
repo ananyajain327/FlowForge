@@ -17,175 +17,174 @@
       <div id="ff-shell-topbar"></div>
 
       <main class="ff-main-content">
-        <div class="ff-preview-banner">
-          <div>
-            <strong>UI Shell Preview (Phase 2 Backend Ready):</strong> Sample preview data is displayed below. Use <em>Check Backend Health</em> to test your local Spring Boot API.
-          </div>
-          <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="ff-btn ff-btn-secondary ff-btn-sm" id="ff-check-health-btn">Check Backend Health</button>
-            <a href="components.html" class="ff-btn ff-btn-outline ff-btn-sm">Inspect Design System</a>
-          </div>
-        </div>
-
         <div class="ff-page-header">
           <div>
-            <h2 class="h4 fw-bold mb-0">Operations Overview</h2>
-            <p class="ff-page-subtitle">Monitor active requests, SLA health, and pending approvals across your organization.</p>
+            <h2 class="h4 fw-bold mb-0" id="ff-dash-heading">Workspace Dashboard</h2>
+            <p class="ff-page-subtitle" id="ff-dash-subtitle">Live organization, department, and user metrics from FlowForge backend.</p>
           </div>
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="ff-btn ff-btn-outline" id="ff-simulate-loading-btn">Simulate Loading</button>
-            <button type="button" class="ff-btn ff-btn-primary" id="ff-new-request-btn">+ New Request</button>
+            <button type="button" class="ff-btn ff-btn-outline" id="ff-check-health-btn">Check Backend Health</button>
+            <button type="button" class="ff-btn ff-btn-outline" id="ff-refresh-dashboard-btn">Refresh Data</button>
+            <a href="organization.html" class="ff-btn ff-btn-primary" id="ff-dash-primary-action">Organization Settings</a>
           </div>
         </div>
 
-        <!-- KPI Stat Cards -->
-        <div class="row g-3 mb-4">
-          <div class="col-sm-6 col-xl-3">
-            <div class="ff-card ff-stat-card h-100">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="ff-stat-label">Active Workflows</div>
-                  <div class="ff-stat-value">12</div>
-                  <div class="small text-secondary">Sample published versions</div>
+        <div id="ff-dash-error" class="alert alert-danger d-none" role="alert"></div>
+
+        <!-- Admin Dashboard View -->
+        <section id="ff-admin-dashboard" class="d-none">
+          <div class="row g-3 mb-4" id="ff-admin-kpi-row">
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="ff-stat-label">Total Organization Users</div>
+                    <div class="ff-stat-value" id="ff-kpi-total-users">—</div>
+                    <div class="small text-secondary" id="ff-kpi-total-users-sub">Loading...</div>
+                  </div>
+                  <div class="ff-stat-icon" style="background-color: var(--ff-primary-soft); color: var(--ff-primary-text);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                  </div>
                 </div>
-                <div class="ff-stat-icon" style="background-color: var(--ff-primary-soft); color: var(--ff-primary-text);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="18" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>
+              </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="ff-stat-label">Active Users</div>
+                    <div class="ff-stat-value text-success" id="ff-kpi-active-users">—</div>
+                    <div class="small text-secondary" id="ff-kpi-active-users-sub">Loading...</div>
+                  </div>
+                  <div class="ff-stat-icon" style="background-color: var(--ff-success-soft); color: var(--ff-success);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="ff-stat-label">Pending Invitations</div>
+                    <div class="ff-stat-value" id="ff-kpi-pending-invites">—</div>
+                    <div class="small text-secondary"><a href="invitations.html">Manage invitations →</a></div>
+                  </div>
+                  <div class="ff-stat-icon" style="background-color: var(--ff-warning-soft); color: var(--ff-warning);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="ff-stat-label">Total Departments</div>
+                    <div class="ff-stat-value" id="ff-kpi-total-depts">—</div>
+                    <div class="small text-secondary" id="ff-kpi-total-depts-sub">Loading...</div>
+                  </div>
+                  <div class="ff-stat-icon" style="background-color: var(--ff-info-soft); color: var(--ff-secondary);">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="col-sm-6 col-xl-3">
-            <div class="ff-card ff-stat-card h-100">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="ff-stat-label">Pending Tasks</div>
-                  <div class="ff-stat-value">18</div>
-                  <div class="small text-secondary">Across 4 departments</div>
+          <!-- Charts & Breakdown Row -->
+          <div class="row g-3 mb-4">
+            <div class="col-lg-7">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <div>
+                    <h3 class="ff-card-title">Users by Department</h3>
+                    <div class="small text-muted">Live membership distribution across your organization</div>
+                  </div>
+                  <a href="departments.html" class="small fw-semibold">Manage Departments →</a>
                 </div>
-                <div class="ff-stat-icon" style="background-color: var(--ff-info-soft); color: var(--ff-secondary);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                <div class="ff-card-body">
+                  <div id="ff-dept-chart-wrap" class="mb-3" style="height: 220px;">
+                    <canvas id="ff-dept-chart"></canvas>
+                  </div>
+                  <div id="ff-dept-breakdown"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-5">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <div>
+                    <h3 class="ff-card-title">Users by Role</h3>
+                    <div class="small text-muted">RBAC role distribution</div>
+                  </div>
+                  <a href="users.html" class="small fw-semibold">Manage Users →</a>
+                </div>
+                <div class="ff-card-body">
+                  <div id="ff-role-chart-wrap" class="mb-3" style="height: 220px;">
+                    <canvas id="ff-role-chart"></canvas>
+                  </div>
+                  <div id="ff-role-breakdown"></div>
                 </div>
               </div>
             </div>
           </div>
+        </section>
 
-          <div class="col-sm-6 col-xl-3">
-            <div class="ff-card ff-stat-card h-100">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="ff-stat-label">SLA Compliance</div>
-                  <div class="ff-stat-value text-success">94.2%</div>
-                  <div class="small text-secondary">30-day sample target</div>
+        <!-- Non-Admin Workspace Overview -->
+        <section id="ff-member-dashboard" class="d-none">
+          <div class="row g-3 mb-4">
+            <div class="col-lg-6">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <h3 class="ff-card-title">My Organization &amp; Membership</h3>
+                  <span id="ff-member-org-status"></span>
                 </div>
-                <div class="ff-stat-icon" style="background-color: var(--ff-success-soft); color: var(--ff-success);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                <div class="ff-card-body" id="ff-member-summary-body">
+                  <div class="ff-skeleton mb-2" style="height: 18px; width: 65%;"></div>
+                  <div class="ff-skeleton mb-2" style="height: 16px; width: 45%;"></div>
+                  <div class="ff-skeleton" style="height: 16px; width: 55%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <h3 class="ff-card-title">Active Organization Departments</h3>
+                  <a href="departments.html" class="small fw-semibold">View All →</a>
+                </div>
+                <div class="ff-card-body" id="ff-member-depts-body">
+                  <div class="ff-skeleton mb-2" style="height: 18px; width: 70%;"></div>
+                  <div class="ff-skeleton" style="height: 18px; width: 60%;"></div>
                 </div>
               </div>
             </div>
           </div>
+        </section>
 
-          <div class="col-sm-6 col-xl-3">
-            <div class="ff-card ff-stat-card h-100">
-              <div class="d-flex justify-content-between align-items-start">
-                <div>
-                  <div class="ff-stat-label">Overdue Escalations</div>
-                  <div class="ff-stat-value text-danger">2</div>
-                  <div class="small text-secondary">Require manager review</div>
-                </div>
-                <div class="ff-stat-icon" style="background-color: var(--ff-danger-soft); color: var(--ff-danger);">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Recent Requests Table + Quick SLA Summary -->
+        <!-- Shared Quick Actions + Upcoming Module Status -->
         <div class="row g-3">
-          <div class="col-lg-8">
-            <div class="ff-card">
+          <div class="col-lg-7">
+            <div class="ff-card h-100">
               <div class="ff-card-header">
-                <div>
-                  <h3 class="ff-card-title">Recent Requests &amp; Tasks (Sample Preview)</h3>
-                  <div class="small text-muted">Filter by status or search to test live table &amp; empty-state behavior.</div>
-                </div>
-                <div class="d-flex flex-wrap gap-2">
-                  <input type="search" id="ff-table-search" class="form-control ff-form-control form-control-sm" style="width: 190px;" placeholder="Filter table...">
-                  <select id="ff-status-filter" class="form-select ff-form-select form-select-sm" style="width: 165px;" aria-label="Filter by status">
-                    <option value="ALL">All Statuses</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="OVERDUE">Overdue</option>
-                    <option value="APPROVED">Approved</option>
-                    <option value="CHANGES_REQUESTED">Changes Requested</option>
-                  </select>
-                </div>
+                <h3 class="ff-card-title">Organization Activity &amp; Audit Feed</h3>
+                <span class="ff-badge ff-badge-neutral">Phase 10 Module</span>
               </div>
-              <div class="ff-card-body p-0">
-                <div class="ff-table-wrap" id="ff-requests-table-wrap">
-                  <table class="ff-table">
-                    <thead>
-                      <tr>
-                        <th>Request ID</th>
-                        <th>Title &amp; Workflow</th>
-                        <th>Requester</th>
-                        <th>Priority</th>
-                        <th>Status</th>
-                        <th>SLA</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody id="ff-requests-tbody"></tbody>
-                  </table>
-                </div>
-                <div class="p-3 d-none" id="ff-requests-empty"></div>
-              </div>
+              <div class="ff-card-body" id="ff-audit-placeholder"></div>
             </div>
           </div>
 
-          <div class="col-lg-4">
-            <div class="ff-card mb-3">
-              <div class="ff-card-header">
-                <h3 class="ff-card-title">SLA Watchlist (Sample)</h3>
-                <a href="module-preview.html?module=sla" class="small fw-semibold">Details →</a>
-              </div>
-              <div class="ff-card-body d-flex flex-column gap-3">
-                <div class="p-3 rounded border bg-light">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold small">REQ-2026-0138</span>
-                    <span class="ff-badge ff-badge-danger">Breached</span>
-                  </div>
-                  <div class="small text-secondary">Cloud Lab VM Access escalated to Infra Lead.</div>
-                </div>
-                <div class="p-3 rounded border bg-light">
-                  <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-semibold small">REQ-2026-0142</span>
-                    <span class="ff-badge ff-badge-warning">4h left</span>
-                  </div>
-                  <div class="small text-secondary">Robotics Lab Purchase awaiting Finance review.</div>
-                </div>
-              </div>
-            </div>
-
-            <div class="ff-card">
+          <div class="col-lg-5">
+            <div class="ff-card h-100">
               <div class="ff-card-header">
                 <h3 class="ff-card-title">Quick Navigation</h3>
               </div>
-              <div class="ff-card-body d-grid gap-2">
-                <a href="components.html" class="ff-btn ff-btn-outline justify-content-between">
-                  <span>Open UI Design System</span>
-                  <span>→</span>
-                </a>
-                <a href="module-preview.html?module=workflows" class="ff-btn ff-btn-outline justify-content-between">
-                  <span>Workflow Builder (Phase 5)</span>
-                  <span>→</span>
-                </a>
-                <a href="module-preview.html?module=ai" class="ff-btn ff-btn-outline justify-content-between">
-                  <span>AI Copilot (Phase 12)</span>
-                  <span>→</span>
-                </a>
-              </div>
+              <div class="ff-card-body d-grid gap-2" id="ff-dash-quick-links"></div>
             </div>
           </div>
         </div>
@@ -194,6 +193,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="../assets/js/config.js"></script>
   <script src="../assets/js/auth.js"></script>
   <script src="../assets/js/api.js"></script>

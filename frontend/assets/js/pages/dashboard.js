@@ -1,249 +1,298 @@
 /**
- * FlowForge Dashboard Shell Preview (Phase 1)
- * Uses mock sample data solely to demonstrate table filtering, empty states, loading skeletons, and modals.
+ * FlowForge Workspace & Admin Dashboard (Phase 4)
+ * Connects dashboard metrics strictly to real backend APIs without fabricated stats.
  */
 document.addEventListener("DOMContentLoaded", () => {
-  const SAMPLE_REQUESTS = [
-    {
-      code: "REQ-2026-0142",
-      title: "Robotics Lab Equipment Purchase",
-      workflow: "Purchase Approval v2",
-      requester: "Rohan Verma",
-      department: "CSE Dept",
-      priority: "HIGH",
-      status: "PENDING",
-      sla: "4h remaining",
-      step: "Finance Committee Sign-off"
-    },
-    {
-      code: "REQ-2026-0141",
-      title: "Annual Tech Fest Auditorium Permission",
-      workflow: "College Event Permission",
-      requester: "Meera Nair",
-      department: "Student Council",
-      priority: "MEDIUM",
-      status: "IN_PROGRESS",
-      sla: "18h remaining",
-      step: "Dean Approval"
-    },
-    {
-      code: "REQ-2026-0138",
-      title: "Cloud Lab VM Access Provisioning",
-      workflow: "IT Support Ticket",
-      requester: "Kabir Mehta",
-      department: "IT Operations",
-      priority: "URGENT",
-      status: "OVERDUE",
-      sla: "Breached by 2h",
-      step: "Infra Lead Escalation"
-    },
-    {
-      code: "REQ-2026-0135",
-      title: "Conference Travel Reimbursement",
-      workflow: "Expense Reimbursement",
-      requester: "Priya Sharma",
-      department: "Research Cell",
-      priority: "LOW",
-      status: "APPROVED",
-      sla: "Completed on time",
-      step: "Completed"
-    },
-    {
-      code: "REQ-2026-0133",
-      title: "Guest Lecture Honorarium Request",
-      workflow: "Purchase Approval v2",
-      requester: "Arjun Rao",
-      department: "ECE Dept",
-      priority: "MEDIUM",
-      status: "CHANGES_REQUESTED",
-      sla: "Paused on requester",
-      step: "Awaiting Revised Invoice"
-    }
-  ];
-
-  let searchQuery = "";
-  let statusFilter = "ALL";
-  let isLoadingPreview = false;
-
   window.FlowShell.init({
     activeId: "dashboard",
-    pageTitle: "Workspace Dashboard",
-    onSearch: (val) => {
-      searchQuery = val.trim().toLowerCase();
-      const localSearch = document.getElementById("ff-table-search");
-      if (localSearch && localSearch.value !== val) {
-        localSearch.value = val;
-      }
-      renderTable();
-    }
+    pageTitle: "Workspace Dashboard"
   });
 
-  function renderTable() {
-    const bodyEl = document.getElementById("ff-requests-tbody");
-    const emptyEl = document.getElementById("ff-requests-empty");
-    const tableWrapEl = document.getElementById("ff-requests-table-wrap");
-    if (!bodyEl || !emptyEl || !tableWrapEl) return;
+  const { escapeHtml, statusBadge, renderEmptyState } = window.FlowUI;
+  let deptChartInstance = null;
+  let roleChartInstance = null;
 
-    const { escapeHtml, statusBadge, priorityBadge, renderEmptyState } = window.FlowUI;
-
-    if (isLoadingPreview) {
-      emptyEl.classList.add("d-none");
-      tableWrapEl.classList.remove("d-none");
-      bodyEl.innerHTML = Array.from({ length: 4 })
-        .map(
-          () => `
-        <tr>
-          <td><div class="ff-skeleton" style="height: 16px; width: 105px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 16px; width: 210px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 16px; width: 120px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 22px; width: 70px; border-radius: 999px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 22px; width: 90px; border-radius: 999px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 16px; width: 90px;"></div></td>
-          <td><div class="ff-skeleton" style="height: 30px; width: 72px;"></div></td>
-        </tr>
-      `
-        )
-        .join("");
+  function showError(message) {
+    const el = document.getElementById("ff-dash-error");
+    if (!el) return;
+    if (!message) {
+      el.classList.add("d-none");
+      el.textContent = "";
       return;
     }
+    el.textContent = message;
+    el.classList.remove("d-none");
+  }
 
-    const filtered = SAMPLE_REQUESTS.filter((item) => {
-      const matchesStatus = statusFilter === "ALL" || item.status === statusFilter;
-      const hay = `${item.code} ${item.title} ${item.workflow} ${item.requester} ${item.department}`.toLowerCase();
-      const matchesQuery = !searchQuery || hay.includes(searchQuery);
-      return matchesStatus && matchesQuery;
-    });
-
-    if (filtered.length === 0) {
-      tableWrapEl.classList.add("d-none");
-      emptyEl.classList.remove("d-none");
-      emptyEl.innerHTML = renderEmptyState({
-        title: "No matching sample requests",
-        description: "Try clearing the search query or switching the status filter to inspect sample preview rows.",
-        actionHtml: `<button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-reset-filters-btn">Reset Filters</button>`
-      });
-      document.getElementById("ff-reset-filters-btn")?.addEventListener("click", () => {
-        searchQuery = "";
-        statusFilter = "ALL";
-        const tableSearch = document.getElementById("ff-table-search");
-        const topSearch = document.getElementById("ff-topbar-search-input");
-        const selectEl = document.getElementById("ff-status-filter");
-        if (tableSearch) tableSearch.value = "";
-        if (topSearch) topSearch.value = "";
-        if (selectEl) selectEl.value = "ALL";
-        renderTable();
-      });
-      return;
-    }
-
-    emptyEl.classList.add("d-none");
-    tableWrapEl.classList.remove("d-none");
-    bodyEl.innerHTML = filtered
-      .map(
-        (item) => `
-      <tr>
-        <td class="fw-semibold text-nowrap">${escapeHtml(item.code)}</td>
-        <td>
-          <div class="fw-semibold">${escapeHtml(item.title)}</div>
-          <div class="text-muted small">${escapeHtml(item.workflow)} • ${escapeHtml(item.department)}</div>
-        </td>
-        <td class="text-secondary">${escapeHtml(item.requester)}</td>
-        <td>${priorityBadge(item.priority)}</td>
-        <td>${statusBadge(item.status)}</td>
-        <td class="small text-secondary text-nowrap">${escapeHtml(item.sla)}</td>
-        <td>
-          <button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-inspect-btn" data-code="${escapeHtml(item.code)}">
-            Inspect
-          </button>
-        </td>
-      </tr>
-    `
-      )
-      .join("");
-
-    bodyEl.querySelectorAll(".ff-inspect-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const item = SAMPLE_REQUESTS.find((r) => r.code === btn.dataset.code);
-        if (!item) return;
-        window.FlowUI.openModal({
-          title: `${item.code} — Sample Request Preview`,
-          bodyHtml: `
-            <div class="mb-3">
-              <div class="fw-bold mb-1">${escapeHtml(item.title)}</div>
-              <div class="d-flex flex-wrap gap-2">
-                ${statusBadge(item.status)}
-                ${priorityBadge(item.priority)}
-              </div>
-            </div>
-            <dl class="row small mb-0">
-              <dt class="col-4 text-muted">Workflow</dt><dd class="col-8">${escapeHtml(item.workflow)}</dd>
-              <dt class="col-4 text-muted">Requester</dt><dd class="col-8">${escapeHtml(item.requester)} (${escapeHtml(item.department)})</dd>
-              <dt class="col-4 text-muted">Current Step</dt><dd class="col-8">${escapeHtml(item.step)}</dd>
-              <dt class="col-4 text-muted">SLA Status</dt><dd class="col-8">${escapeHtml(item.sla)}</dd>
-            </dl>
-            <hr>
-            <p class="small text-secondary mb-0">Real workflow execution, approvals, and audit trails connect in Phases 6–8.</p>
-          `
-        });
-      });
+  function renderAuditNotice() {
+    const host = document.getElementById("ff-audit-placeholder");
+    if (!host) return;
+    host.innerHTML = renderEmptyState({
+      title: "Audit Log Stream Connects in Phase 10",
+      description:
+        "Audit event persistence is scheduled for Phase 10 (and hash-chained verification in Phase 13). FlowForge does not fabricate activity entries before audit infrastructure is active.",
+      actionHtml: `<a href="module-preview.html?module=audit" class="ff-btn ff-btn-outline ff-btn-sm">View Roadmap Details</a>`
     });
   }
 
-  document.getElementById("ff-table-search")?.addEventListener("input", (e) => {
-    searchQuery = e.target.value.trim().toLowerCase();
-    renderTable();
-  });
+  function renderQuickLinks(isAdmin, isManager) {
+    const host = document.getElementById("ff-dash-quick-links");
+    if (!host) return;
+    const links = [
+      { label: "My Profile", href: "profile.html", show: true },
+      { label: isAdmin ? "Organization Settings" : "Organization Overview", href: "organization.html", show: true },
+      { label: "Departments Directory", href: "departments.html", show: true },
+      { label: "Manage Users", href: "users.html", show: isAdmin || isManager },
+      { label: "Manage Invitations", href: "invitations.html", show: isAdmin }
+    ];
+    host.innerHTML = links
+      .filter((item) => item.show)
+      .map(
+        (item) => `
+        <a href="${escapeHtml(item.href)}" class="ff-btn ff-btn-outline justify-content-between">
+          <span>${escapeHtml(item.label)}</span>
+          <span>→</span>
+        </a>
+      `
+      )
+      .join("");
+  }
 
-  document.getElementById("ff-status-filter")?.addEventListener("change", (e) => {
-    statusFilter = e.target.value;
-    renderTable();
-  });
+  function renderBreakdownTable(hostId, items, labelKey, countLabel) {
+    const host = document.getElementById(hostId);
+    if (!host) return;
+    if (!items || items.length === 0) {
+      host.innerHTML = `<div class="small text-muted text-center py-2">No records available yet.</div>`;
+      return;
+    }
+    const total = items.reduce((acc, item) => acc + (item.count || 0), 0) || 1;
+    host.innerHTML = `
+      <div class="table-responsive">
+        <table class="ff-table">
+          <thead>
+            <tr>
+              <th>${escapeHtml(countLabel)}</th>
+              <th class="text-end">Users</th>
+              <th style="width: 35%;">Share</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${items
+              .map((item) => {
+                const label = item[labelKey];
+                const pct = Math.round(((item.count || 0) / total) * 100);
+                return `
+                <tr>
+                  <td class="fw-semibold">${escapeHtml(label)}</td>
+                  <td class="text-end">${escapeHtml(item.count)}</td>
+                  <td>
+                    <div class="progress" style="height: 8px;">
+                      <div class="progress-bar" role="progressbar" style="width: ${pct}%; background-color: #0D9488;" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                  </td>
+                </tr>
+              `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
 
-  document.getElementById("ff-simulate-loading-btn")?.addEventListener("click", (e) => {
-    const btn = e.currentTarget;
-    isLoadingPreview = true;
-    window.FlowUI.setButtonLoading(btn, true, "Loading...");
-    renderTable();
-    setTimeout(() => {
-      isLoadingPreview = false;
-      window.FlowUI.setButtonLoading(btn, false);
-      renderTable();
-      window.FlowUI.toast("Skeleton loading state preview completed.", "info");
-    }, 900);
-  });
+  function renderCharts(dashboard) {
+    const deptCanvas = document.getElementById("ff-dept-chart");
+    const roleCanvas = document.getElementById("ff-role-chart");
+    const deptWrap = document.getElementById("ff-dept-chart-wrap");
+    const roleWrap = document.getElementById("ff-role-chart-wrap");
 
-  document.getElementById("ff-new-request-btn")?.addEventListener("click", () => {
-    window.FlowUI.openModal({
-      title: "New Request Form (Phase 1 UI Preview)",
-      bodyHtml: `
-        <form id="ff-modal-request-form">
-          <div class="mb-3">
-            <label for="ff-req-workflow" class="ff-form-label">Select Workflow</label>
-            <select id="ff-req-workflow" class="form-select ff-form-select">
-              <option>Purchase Approval v2</option>
-              <option>College Event Permission</option>
-              <option>IT Support Ticket</option>
-              <option>Leave Approval</option>
-            </select>
-          </div>
-          <div class="mb-3">
-            <label for="ff-req-title" class="ff-form-label">Request Title</label>
-            <input type="text" id="ff-req-title" class="form-control ff-form-control" placeholder="e.g. Lab Projector Replacement" required>
-          </div>
-          <p class="small text-muted mb-0">Note: Request submission persists to MySQL starting in Phase 7.</p>
-        </form>
-      `,
-      confirmLabel: "Preview Submit",
-      onConfirm: (modal) => {
-        const titleInput = document.getElementById("ff-req-title");
-        if (!titleInput?.value.trim()) {
-          window.FlowUI.toast("Please enter a sample request title.", "warning");
-          return;
+    if (!window.Chart) {
+      deptWrap?.classList.add("d-none");
+      roleWrap?.classList.add("d-none");
+      return;
+    }
+
+    if (deptChartInstance) {
+      deptChartInstance.destroy();
+      deptChartInstance = null;
+    }
+    if (roleChartInstance) {
+      roleChartInstance.destroy();
+      roleChartInstance = null;
+    }
+
+    const deptItems = dashboard.usersByDepartment || [];
+    if (deptCanvas && deptItems.length > 0) {
+      deptWrap?.classList.remove("d-none");
+      deptChartInstance = new window.Chart(deptCanvas, {
+        type: "bar",
+        data: {
+          labels: deptItems.map((d) => d.departmentName),
+          datasets: [
+            {
+              label: "Users",
+              data: deptItems.map((d) => d.count),
+              backgroundColor: "#0D9488",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
         }
-        modal.hide();
-        window.FlowUI.toast("Form UI validated. Backend request persistence arrives in Phase 7.", "success");
+      });
+    } else {
+      deptWrap?.classList.add("d-none");
+    }
+
+    const roleItems = dashboard.usersByRole || [];
+    if (roleCanvas && roleItems.length > 0) {
+      roleWrap?.classList.remove("d-none");
+      roleChartInstance = new window.Chart(roleCanvas, {
+        type: "doughnut",
+        data: {
+          labels: roleItems.map((r) => r.role),
+          datasets: [
+            {
+              data: roleItems.map((r) => r.count),
+              backgroundColor: ["#0D9488", "#0284C7", "#059669", "#D97706"]
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    } else {
+      roleWrap?.classList.add("d-none");
+    }
+  }
+
+  async function loadAdminDashboard() {
+    document.getElementById("ff-admin-dashboard")?.classList.remove("d-none");
+    document.getElementById("ff-member-dashboard")?.classList.add("d-none");
+    document.getElementById("ff-dash-heading").textContent = "Organization Admin Dashboard";
+    document.getElementById("ff-dash-subtitle").textContent =
+      "Real-time organization user, department, and invitation metrics.";
+
+    const res = await window.FlowApi.getMyOrganizationDashboard();
+    const d = res.data;
+
+    document.getElementById("ff-kpi-total-users").textContent = d.totalUsers;
+    document.getElementById("ff-kpi-total-users-sub").textContent = `${d.organizationName}`;
+    document.getElementById("ff-kpi-active-users").textContent = d.activeUsers;
+    document.getElementById("ff-kpi-active-users-sub").textContent = `${d.inactiveUsers} inactive account(s)`;
+    document.getElementById("ff-kpi-pending-invites").textContent = d.pendingInvitations;
+    document.getElementById("ff-kpi-total-depts").textContent = d.totalDepartments;
+    document.getElementById("ff-kpi-total-depts-sub").textContent = `${d.activeDepartments} active`;
+
+    renderBreakdownTable("ff-dept-breakdown", d.usersByDepartment, "departmentName", "Department");
+    renderBreakdownTable("ff-role-breakdown", d.usersByRole, "role", "Role");
+    renderCharts(d);
+  }
+
+  async function loadMemberDashboard() {
+    document.getElementById("ff-admin-dashboard")?.classList.add("d-none");
+    document.getElementById("ff-member-dashboard")?.classList.remove("d-none");
+    document.getElementById("ff-dash-heading").textContent = "Workspace Overview";
+    document.getElementById("ff-dash-subtitle").textContent =
+      "Your organization membership, department assignment, and directory.";
+
+    const [profileRes, orgRes, deptRes] = await Promise.all([
+      window.FlowApi.getCurrentUser(),
+      window.FlowApi.getMyOrganization(),
+      window.FlowApi.listDepartments({ page: 0, size: 6 })
+    ]);
+
+    const me = profileRes.data;
+    const org = orgRes.data;
+    const depts = deptRes.data?.items || [];
+
+    const orgStatusHost = document.getElementById("ff-member-org-status");
+    if (orgStatusHost) {
+      orgStatusHost.innerHTML = statusBadge(org.status);
+    }
+
+    const summaryBody = document.getElementById("ff-member-summary-body");
+    if (summaryBody) {
+      summaryBody.innerHTML = `
+        <dl class="row small mb-0">
+          <dt class="col-sm-4 text-muted">Organization</dt>
+          <dd class="col-sm-8 fw-semibold">${escapeHtml(org.name)} <span class="text-muted">(${escapeHtml(org.slug)})</span></dd>
+          <dt class="col-sm-4 text-muted">Your Name</dt>
+          <dd class="col-sm-8">${escapeHtml(me.fullName)}</dd>
+          <dt class="col-sm-4 text-muted">Department</dt>
+          <dd class="col-sm-8">${escapeHtml(me.departmentName || "Unassigned")}</dd>
+          <dt class="col-sm-4 text-muted">Assigned Roles</dt>
+          <dd class="col-sm-8">${(me.roles || []).map((r) => `<span class="ff-badge ff-badge-teal me-1">${escapeHtml(r)}</span>`).join("")}</dd>
+        </dl>
+      `;
+    }
+
+    const deptsBody = document.getElementById("ff-member-depts-body");
+    if (deptsBody) {
+      if (depts.length === 0) {
+        deptsBody.innerHTML = `<div class="small text-muted">No departments configured in this organization yet.</div>`;
+      } else {
+        deptsBody.innerHTML = `
+          <ul class="list-group list-group-flush">
+            ${depts
+              .map(
+                (dept) => `
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                <div>
+                  <div class="fw-semibold small">${escapeHtml(dept.name)}</div>
+                  <div class="text-muted" style="font-size: 0.78rem;">${escapeHtml(dept.code)} • ${escapeHtml(dept.userCount)} member(s)</div>
+                </div>
+                ${statusBadge(dept.status)}
+              </li>
+            `
+              )
+              .join("")}
+          </ul>
+        `;
       }
-    });
+    }
+  }
+
+  async function refreshDashboard() {
+    showError("");
+    try {
+      const meRes = await window.FlowApi.getCurrentUser();
+      const me = meRes.data;
+      window.FlowAuth.setUser(me);
+
+      const roles = me?.roles || [];
+      const isAdmin = roles.includes("ADMIN");
+      const isManager = roles.includes("MANAGER");
+
+      renderQuickLinks(isAdmin, isManager);
+      renderAuditNotice();
+
+      if (isAdmin) {
+        await loadAdminDashboard();
+      } else {
+        await loadMemberDashboard();
+      }
+    } catch (err) {
+      showError(err.message || "Could not load dashboard metrics from the backend.");
+    }
+  }
+
+  document.getElementById("ff-refresh-dashboard-btn")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    window.FlowUI.setButtonLoading(btn, true, "Refreshing...");
+    try {
+      await refreshDashboard();
+      window.FlowUI.toast("Dashboard refreshed.", "success");
+    } finally {
+      window.FlowUI.setButtonLoading(btn, false);
+    }
   });
 
   document.getElementById("ff-check-health-btn")?.addEventListener("click", async (e) => {
@@ -256,7 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
       window.FlowUI.toast(`${res.message} (${dbProduct}: ${dbStatus})`, "success", "Backend Connected");
     } catch (err) {
       window.FlowUI.toast(
-        `Backend unreachable at ${window.FlowConfig?.apiBaseUrl || "localhost:8080"} (${err.message}). Start Spring Boot to verify live API connectivity.`,
+        `Backend unreachable (${err.message}).`,
         "warning",
         "Backend Offline"
       );
@@ -265,5 +314,5 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  renderTable();
+  refreshDashboard();
 });

@@ -128,6 +128,12 @@ window.FlowUI = (() => {
 
   function statusBadge(status) {
     const map = {
+      ACTIVE: ["ff-badge-success", "Active"],
+      INACTIVE: ["ff-badge-neutral", "Inactive"],
+      SUSPENDED: ["ff-badge-danger", "Suspended"],
+      ACCEPTED: ["ff-badge-success", "Accepted"],
+      EXPIRED: ["ff-badge-neutral", "Expired"],
+      REVOKED: ["ff-badge-danger", "Revoked"],
       APPROVED: ["ff-badge-success", "Approved"],
       COMPLETED: ["ff-badge-success", "Completed"],
       IN_PROGRESS: ["ff-badge-blue", "In Progress"],
@@ -139,6 +145,74 @@ window.FlowUI = (() => {
     };
     const [cls, label] = map[status] || ["ff-badge-neutral", status || "Unknown"];
     return `<span class="ff-badge ${cls}">${escapeHtml(label)}</span>`;
+  }
+
+  function formatDate(isoString) {
+    if (!isoString) return "—";
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return "—";
+    return date.toLocaleString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+  }
+
+  function confirmAction({
+    title,
+    message,
+    confirmLabel = "Confirm",
+    confirmClass = "ff-btn-danger",
+    onConfirm
+  }) {
+    return openModal({
+      title,
+      bodyHtml: `<p class="text-secondary small mb-0">${escapeHtml(message)}</p>`,
+      confirmLabel,
+      confirmClass,
+      onConfirm
+    });
+  }
+
+  function renderPagination(containerEl, pageData, onPageChange) {
+    if (!containerEl) return;
+    if (!pageData || pageData.totalElements === 0) {
+      containerEl.innerHTML = "";
+      return;
+    }
+
+    const currentPage = pageData.page || 0;
+    const totalPages = Math.max(1, pageData.totalPages || 1);
+    const startItem = currentPage * pageData.size + 1;
+    const endItem = Math.min(pageData.totalElements, startItem + (pageData.items?.length || 0) - 1);
+
+    containerEl.innerHTML = `
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-3 border-top">
+        <div class="small text-secondary">
+          Showing <strong>${startItem}–${endItem}</strong> of <strong>${pageData.totalElements}</strong>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-ff-page="${currentPage - 1}" ${pageData.first ? "disabled" : ""}>
+            Previous
+          </button>
+          <span class="small text-muted">Page ${currentPage + 1} of ${totalPages}</span>
+          <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" data-ff-page="${currentPage + 1}" ${pageData.last ? "disabled" : ""}>
+            Next
+          </button>
+        </div>
+      </div>
+    `;
+
+    containerEl.querySelectorAll("[data-ff-page]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const nextPage = Number(btn.getAttribute("data-ff-page"));
+        if (!Number.isNaN(nextPage) && nextPage >= 0 && nextPage < totalPages) {
+          onPageChange(nextPage);
+        }
+      });
+    });
   }
 
   function priorityBadge(priority) {
@@ -176,6 +250,9 @@ window.FlowUI = (() => {
     setButtonLoading,
     statusBadge,
     priorityBadge,
-    renderEmptyState
+    renderEmptyState,
+    formatDate,
+    confirmAction,
+    renderPagination
   };
 })();

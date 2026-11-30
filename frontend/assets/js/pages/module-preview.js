@@ -68,6 +68,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const params = new URLSearchParams(window.location.search);
   const key = params.get("module") || "workflows";
+  if (key === "users") {
+    window.location.replace("users.html");
+    return;
+  }
+  if (key === "settings") {
+    window.location.replace("profile.html");
+    return;
+  }
   const mod = MODULES[key] || MODULES.workflows;
 
   window.FlowShell.init({

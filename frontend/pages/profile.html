@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Profile — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ff-app-shell">
+    <div id="ff-shell-sidebar"></div>
+
+    <div class="ff-main-wrapper">
+      <div id="ff-shell-topbar"></div>
+
+      <main class="ff-main-content">
+        <div class="ff-page-header">
+          <div>
+            <h2 class="h4 fw-bold mb-0">My Profile</h2>
+            <p class="ff-page-subtitle">Inspect your account membership, assigned roles, and personal details.</p>
+          </div>
+        </div>
+
+        <div id="ff-profile-alert" class="alert alert-danger d-none" role="alert"></div>
+
+        <div class="row g-3">
+          <div class="col-lg-7">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Personal Details</h3>
+                <span id="ff-profile-status-badge"></span>
+              </div>
+              <div class="ff-card-body">
+                <form id="ff-profile-form" novalidate>
+                  <div class="mb-3">
+                    <label for="profile-fullname" class="ff-form-label">Full Name</label>
+                    <input type="text" id="profile-fullname" class="form-control ff-form-control" required minlength="2" maxlength="150">
+                    <div class="invalid-feedback">Full name must be 2–150 characters.</div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="profile-email" class="ff-form-label">Work Email</label>
+                    <input type="email" id="profile-email" class="form-control ff-form-control" disabled>
+                  </div>
+                  <div class="d-flex justify-content-end">
+                    <button type="submit" class="ff-btn ff-btn-primary" id="ff-profile-save-btn">Save Profile</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Organization &amp; Access</h3>
+              </div>
+              <div class="ff-card-body">
+                <dl class="row small mb-0">
+                  <dt class="col-4 text-muted">Organization</dt>
+                  <dd class="col-8 fw-semibold" id="ff-profile-org">—</dd>
+                  <dt class="col-4 text-muted">Department</dt>
+                  <dd class="col-8" id="ff-profile-dept">—</dd>
+                  <dt class="col-4 text-muted">Roles</dt>
+                  <dd class="col-8" id="ff-profile-roles">—</dd>
+                  <dt class="col-4 text-muted">Member Since</dt>
+                  <dd class="col-8" id="ff-profile-created">—</dd>
+                </dl>
+                <hr>
+                <p class="small text-muted mb-0">
+                  Organization assignment, department placement, and roles are enforced by the backend and managed by your organization administrator.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/pages/profile.js"></script>
+</body>
+</html>
