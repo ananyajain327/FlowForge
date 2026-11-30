@@ -595,22 +595,18 @@ class WorkflowBuilderIntegrationTest {
         return NullSafe.uuid(id).toString();
     }
 
-    @SuppressWarnings("null")
     private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
         return Objects.requireNonNull(hasSize(size));
     }
 
-    @SuppressWarnings("null")
     private static @NonNull Matcher<Collection<?>> nnHasMinSize(int minSize) {
         return Objects.requireNonNull(hasSize(greaterThanOrEqualTo(minSize)));
     }
 
-    @SuppressWarnings("null")
     private static @NonNull Matcher<Iterable<? super String>> nnHasItem(String item) {
         return Objects.requireNonNull(hasItem(item));
     }
 
-    @SuppressWarnings("null")
     private static @NonNull Matcher<String> nnContains(String substring) {
         return Objects.requireNonNull(containsString(substring));
     }
