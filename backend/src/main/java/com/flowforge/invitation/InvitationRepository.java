@@ -70,12 +70,12 @@ public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     long countByOrganizationIdAndStatus(UUID organizationId, InvitationStatus status);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("""
-        UPDATE Invitation i
-        SET i.status = com.flowforge.invitation.InvitationStatus.EXPIRED
-        WHERE i.organization.id = :organizationId
-          AND i.status = com.flowforge.invitation.InvitationStatus.PENDING
-          AND i.expiresAt <= :now
-        """)
+    @Query(
+        "UPDATE Invitation i " +
+        "SET i.status = com.flowforge.invitation.InvitationStatus.EXPIRED " +
+        "WHERE i.organization.id = :organizationId " +
+        "AND i.status = com.flowforge.invitation.InvitationStatus.PENDING " +
+        "AND i.expiresAt <= :now"
+    )
     int markExpiredInvitations(@Param("organizationId") UUID organizationId, @Param("now") Instant now);
 }

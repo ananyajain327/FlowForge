@@ -2,6 +2,7 @@ package com.flowforge.orguser;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
 import com.flowforge.department.DepartmentStatus;
@@ -228,7 +229,7 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
             .andExpect(status().isCreated());
 
         // Assign user to department and verify stats + search + pagination
-        Department deptEntity = departmentRepository.findById(UUID.fromString(deptId)).orElseThrow();
+        Department deptEntity = departmentRepository.findById(NullSafe.nonNull(UUID.fromString(deptId))).orElseThrow();
         requesterA.setDepartment(deptEntity);
         userRepository.saveAndFlush(requesterA);
 

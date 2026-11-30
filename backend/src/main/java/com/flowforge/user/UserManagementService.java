@@ -3,6 +3,7 @@ package com.flowforge.user;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
@@ -81,7 +82,7 @@ public class UserManagementService {
                 throw new AccessDeniedException("You do not have permission to view users in this department");
             }
             if (managerDepartmentIds.isEmpty()) {
-                return PageResponse.from(Page.empty(pageable));
+                return PageResponse.from(Page.empty(NullSafe.nonNull(pageable)));
             }
             allowedDepartments = managerDepartmentIds;
         }
@@ -98,7 +99,7 @@ public class UserManagementService {
         );
 
         if (idPage.isEmpty()) {
-            return PageResponse.from(Page.empty(pageable));
+            return PageResponse.from(Page.empty(NullSafe.nonNull(pageable)));
         }
 
         List<User> loadedUsers = userRepository.findAllByIdInWithDetails(idPage.getContent());
@@ -113,7 +114,11 @@ public class UserManagementService {
             .map(UserResponse::from)
             .toList();
 
-        Page<UserResponse> responsePage = new PageImpl<>(orderedItems, pageable, idPage.getTotalElements());
+        Page<UserResponse> responsePage = new PageImpl<>(
+            NullSafe.nonNull(orderedItems),
+            NullSafe.nonNull(pageable),
+            idPage.getTotalElements()
+        );
         return PageResponse.from(responsePage);
     }
 

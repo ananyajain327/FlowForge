@@ -4,6 +4,7 @@ import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.common.util.SlugUtils;
 import com.flowforge.department.dto.CreateDepartmentRequest;
@@ -59,7 +60,7 @@ public class DepartmentService {
         String code = resolveCodeForCreate(organizationId, request.code(), request.name());
         User manager = resolveManager(organizationId, request.managerUserId());
 
-        Organization organization = organizationRepository.findById(organizationId)
+        Organization organization = organizationRepository.findById(NullSafe.nonNull(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
         Department department = new Department();

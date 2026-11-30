@@ -2,6 +2,7 @@ package com.flowforge.organization;
 
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.SlugUtils;
 import com.flowforge.department.DepartmentRepository;
 import com.flowforge.department.DepartmentStatus;
@@ -53,7 +54,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public OrganizationResponse getMyOrganization(UUID currentOrganizationId) {
-        Organization org = organizationRepository.findById(currentOrganizationId)
+        Organization org = organizationRepository.findById(NullSafe.nonNull(currentOrganizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         return buildResponse(org);
     }
@@ -61,7 +62,7 @@ public class OrganizationService {
     @Transactional(readOnly = true)
     public OrganizationResponse getOrganizationById(UUID organizationId, UUID currentOrganizationId) {
         assertSameOrganization(organizationId, currentOrganizationId);
-        Organization org = organizationRepository.findById(organizationId)
+        Organization org = organizationRepository.findById(NullSafe.nonNull(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         return buildResponse(org);
     }
@@ -73,7 +74,7 @@ public class OrganizationService {
         UpdateOrganizationRequest request
     ) {
         assertSameOrganization(organizationId, currentOrganizationId);
-        Organization org = organizationRepository.findById(organizationId)
+        Organization org = organizationRepository.findById(NullSafe.nonNull(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
         if (request.slug() != null) {
@@ -99,7 +100,7 @@ public class OrganizationService {
 
     @Transactional
     public OrganizationDashboardResponse getDashboardSummary(UUID currentOrganizationId) {
-        Organization org = organizationRepository.findById(currentOrganizationId)
+        Organization org = organizationRepository.findById(NullSafe.nonNull(currentOrganizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
         invitationRepository.markExpiredInvitations(currentOrganizationId, Instant.now());

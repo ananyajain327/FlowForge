@@ -5,6 +5,7 @@ import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
@@ -86,7 +87,7 @@ public class InvitationService {
             );
         }
 
-        Organization organization = organizationRepository.findById(organizationId)
+        Organization organization = organizationRepository.findById(NullSafe.nonNull(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         if (organization.getStatus() != OrganizationStatus.ACTIVE) {
             throw new BadRequestException("Cannot create invitations for a suspended organization");
