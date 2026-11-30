@@ -51,6 +51,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -93,7 +94,7 @@ public class SlaMonitoringService {
     public int runMonitoringCycle() {
         Instant now = Instant.now();
         List<UUID> candidateIds = recordRepository.findCandidateIdsForMonitoring(MONITORABLE_STATUSES, now);
-        TransactionTemplate txTemplate = new TransactionTemplate(transactionManager);
+        TransactionTemplate txTemplate = new TransactionTemplate(Objects.requireNonNull(transactionManager));
         int processed = 0;
 
         for (UUID recordId : candidateIds) {
@@ -368,7 +369,7 @@ public class SlaMonitoringService {
             case SPECIFIC_USER -> {
                 if (rule.getTargetUser() == null) yield null;
                 yield userRepository.findByIdAndOrganizationId(rule.getTargetUser().getId(), orgId)
-                    .filter(User::isActive)
+                    .filter(u -> u != null && u.isActive())
                     .orElse(null);
             }
             case DEPARTMENT_HEAD, ASSIGNED_MANAGER -> {

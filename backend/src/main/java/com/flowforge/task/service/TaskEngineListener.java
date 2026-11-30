@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Synchronizes Phase 6 workflow execution events with Phase 7/8 requests, tasks, and approval policies

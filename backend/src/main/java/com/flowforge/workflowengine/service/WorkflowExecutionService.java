@@ -369,9 +369,9 @@ public class WorkflowExecutionService {
         if (updatedFormData != null && !updatedFormData.isEmpty()) {
             List<WorkflowInstanceData> existingRows = instanceDataRepository.findByInstanceId(instance.getId());
             Map<String, WorkflowInstanceData> byKey = existingRows.stream()
-                .collect(Collectors.toMap(WorkflowInstanceData::getFieldKey, r -> r, (a, b) -> a));
+                .collect(Collectors.toMap(r -> r.getFieldKey(), r -> r, (a, b) -> a));
             Map<String, FormFieldType> typeByKey = formFields.stream()
-                .collect(Collectors.toMap(WorkflowFormField::getFieldKey, WorkflowFormField::getFieldType, (a, b) -> a));
+                .collect(Collectors.toMap(f -> f.getFieldKey(), f -> f.getFieldType(), (a, b) -> a));
 
             for (Map.Entry<String, Object> entry : updatedFormData.entrySet()) {
                 WorkflowInstanceData row = byKey.get(entry.getKey());
@@ -409,8 +409,7 @@ public class WorkflowExecutionService {
 
     private List<WorkflowFormField> loadFormFields(UUID versionId) {
         return formDefinitionRepository.findByWorkflowVersionId(versionId)
-            .map(WorkflowFormDefinition::getId)
-            .map(formFieldRepository::findByFormDefinitionIdOrderByDisplayOrderAsc)
+            .map(def -> formFieldRepository.findByFormDefinitionIdOrderByDisplayOrderAsc(def.getId()))
             .orElse(List.of());
     }
 
@@ -424,8 +423,8 @@ public class WorkflowExecutionService {
         }
         Map<String, FormFieldType> typeByKey = fields.stream()
             .collect(Collectors.toMap(
-                WorkflowFormField::getFieldKey,
-                WorkflowFormField::getFieldType,
+                f -> f.getFieldKey(),
+                f -> f.getFieldType(),
                 (a, b) -> a
             ));
 

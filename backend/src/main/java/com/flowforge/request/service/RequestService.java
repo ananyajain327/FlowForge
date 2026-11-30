@@ -190,8 +190,7 @@ public class RequestService {
             .orElseThrow(() -> new ResourceNotFoundException("Published workflow version not found"));
 
         List<WorkflowFormField> fields = formDefinitionRepository.findByWorkflowVersionId(version.getId())
-            .map(WorkflowFormDefinition::getId)
-            .map(formFieldRepository::findByFormDefinitionIdOrderByDisplayOrderAsc)
+            .map(def -> formFieldRepository.findByFormDefinitionIdOrderByDisplayOrderAsc(def.getId()))
             .orElse(List.of());
         formDataValidator.validate(fields, formData);
 

@@ -60,6 +60,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -116,7 +117,7 @@ public class ApprovalService {
             req != null && req.internalOnly(),
             now
         );
-        approvalRecordRepository.save(record);
+        approvalRecordRepository.save(Objects.requireNonNull(record));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -172,8 +173,8 @@ public class ApprovalService {
         slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_REJECTED", "Rejected: " + req.reason());
 
-        approvalRecordRepository.save(buildRecord(
-            task, actor, ApprovalDecision.REJECTED, req.comments(), req.reason(), req.internalOnly(), now));
+        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
+            task, actor, ApprovalDecision.REJECTED, req.comments(), req.reason(), req.internalOnly(), now)));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -215,8 +216,8 @@ public class ApprovalService {
         slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_SENT_BACK", "Sent back: " + req.reason());
 
-        approvalRecordRepository.save(buildRecord(
-            task, actor, ApprovalDecision.SENT_BACK, req.comments(), req.reason(), false, now));
+        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
+            task, actor, ApprovalDecision.SENT_BACK, req.comments(), req.reason(), false, now)));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -325,8 +326,8 @@ public class ApprovalService {
         User actor = loadActor(principal);
         Instant now = Instant.now();
 
-        approvalRecordRepository.save(buildRecord(
-            task, actor, ApprovalDecision.INFORMATION_REQUESTED, req.comments(), req.reason(), false, now));
+        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
+            task, actor, ApprovalDecision.INFORMATION_REQUESTED, req.comments(), req.reason(), false, now)));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();

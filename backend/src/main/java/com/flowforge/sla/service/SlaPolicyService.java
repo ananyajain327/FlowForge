@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -56,7 +57,7 @@ public class SlaPolicyService {
         SlaPolicy policy = new SlaPolicy();
         policy.setOrganizationId(orgId);
         applyRequest(policy, req, orgId);
-        policy = policyRepository.save(policy);
+        policy = policyRepository.save(Objects.requireNonNull(policy));
         saveRules(policy, req.escalationRules(), orgId);
         return getPolicy(principal, policy.getId());
     }
