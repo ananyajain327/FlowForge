@@ -22,11 +22,12 @@
             <div class="mb-1">
               <a href="my-requests.html" class="small text-decoration-none text-secondary">&larr; Back to My Requests</a>
             </div>
-            <h2 class="h4 fw-bold mb-0" id="ff-inst-title">Workflow Instance</h2>
-            <p class="ff-page-subtitle" id="ff-inst-subtitle">Loading instance details...</p>
+            <h2 class="h4 fw-bold mb-0" id="ff-inst-title">Request Details</h2>
+            <p class="ff-page-subtitle" id="ff-inst-subtitle">Loading request details...</p>
           </div>
           <div class="d-flex flex-wrap gap-2 align-items-center">
             <span id="ff-inst-status-badge"></span>
+            <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-req-submit-btn">Submit Draft</button>
             <button type="button" class="ff-btn ff-btn-outline text-danger d-none" id="ff-inst-cancel-btn">Cancel Request</button>
           </div>
         </div>
@@ -37,9 +38,9 @@
         <div class="row g-3 mb-4">
           <div class="col-md-3">
             <div class="ff-card ff-stat-card h-100">
-              <div class="ff-stat-label">Workflow Version</div>
-              <div class="ff-stat-value fs-4" id="ff-inst-version">—</div>
-              <div class="small text-secondary">Pinned immutable snapshot</div>
+              <div class="ff-stat-label">Workflow &amp; Version</div>
+              <div class="fw-bold fs-6 mt-1" id="ff-inst-workflow">—</div>
+              <div class="small text-secondary" id="ff-inst-version">—</div>
             </div>
           </div>
           <div class="col-md-3">
@@ -51,26 +52,26 @@
           </div>
           <div class="col-md-3">
             <div class="ff-card ff-stat-card h-100">
-              <div class="ff-stat-label">Initiated By</div>
+              <div class="ff-stat-label">Requester &amp; Department</div>
               <div class="fw-bold fs-6 mt-1" id="ff-inst-initiator">—</div>
-              <div class="small text-secondary" id="ff-inst-started">—</div>
+              <div class="small text-secondary" id="ff-inst-dept">—</div>
             </div>
           </div>
           <div class="col-md-3">
             <div class="ff-card ff-stat-card h-100">
-              <div class="ff-stat-label">Completed At</div>
-              <div class="fw-bold fs-6 mt-1" id="ff-inst-completed">—</div>
-              <div class="small text-secondary" id="ff-inst-updated">—</div>
+              <div class="ff-stat-label">Submitted / Completed</div>
+              <div class="fw-bold fs-6 mt-1" id="ff-inst-started">—</div>
+              <div class="small text-secondary" id="ff-inst-completed">—</div>
             </div>
           </div>
         </div>
 
-        <div class="row g-3">
+        <div class="row g-3 mb-4">
           <!-- Execution Timeline -->
           <div class="col-lg-7">
             <div class="ff-card h-100">
               <div class="ff-card-header">
-                <h3 class="ff-card-title">Execution Timeline</h3>
+                <h3 class="ff-card-title">Execution &amp; Activity Timeline</h3>
                 <span class="small text-muted" id="ff-inst-event-count">0 events</span>
               </div>
               <div class="ff-card-body">
@@ -90,6 +91,40 @@
               </div>
               <div class="ff-card-body" id="ff-inst-form-data">
                 <div class="ff-skeleton" style="height: 80px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-3">
+          <!-- Associated Tasks -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Associated Tasks</h3>
+                <span class="small text-muted" id="ff-req-task-count">0 tasks</span>
+              </div>
+              <div class="ff-card-body" id="ff-req-tasks-host">
+                <div class="small text-muted">No tasks generated yet.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Comments -->
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Comments</h3>
+                <span class="small text-muted" id="ff-req-comment-count">0</span>
+              </div>
+              <div class="ff-card-body">
+                <div id="ff-req-comments-host" class="mb-3"></div>
+                <form id="ff-req-comment-form" class="d-none">
+                  <div class="input-group">
+                    <input type="text" id="ff-req-comment-input" class="form-control ff-form-control" placeholder="Add a comment..." maxlength="2000" required>
+                    <button type="submit" class="ff-btn ff-btn-primary">Post</button>
+                  </div>
+                </form>
               </div>
             </div>
           </div>

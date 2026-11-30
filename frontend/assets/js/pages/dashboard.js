@@ -39,6 +39,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const host = document.getElementById("ff-dash-quick-links");
     if (!host) return;
     const links = [
+      { label: "Workflows & Start Request", href: "workflows.html", show: true },
+      { label: "My Requests", href: "my-requests.html", show: true },
+      { label: "Task Inbox", href: "tasks.html", show: true },
       { label: "My Profile", href: "profile.html", show: true },
       { label: isAdmin ? "Organization Settings" : "Organization Overview", href: "organization.html", show: true },
       { label: "Departments Directory", href: "departments.html", show: true },
@@ -260,6 +263,74 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  async function loadRequestAndTaskOverview(isAdmin, isManager) {
+    const orgWide = isAdmin || isManager;
+    try {
+      const [reqStatsRes, taskStatsRes, recentReqRes, recentTaskRes] = await Promise.all([
+        window.FlowApi.getRequestStats(orgWide),
+        window.FlowApi.getTaskStats(),
+        window.FlowApi.listRequests({ page: 0, size: 5, sortBy: "createdAt", sortDir: "desc" }),
+        window.FlowApi.getMyTaskInbox({ page: 0, size: 5, sortBy: "createdAt", sortDir: "desc" })
+      ]);
+
+      const rs = reqStatsRes.data;
+      const ts = taskStatsRes.data;
+
+      document.getElementById("ff-req-kpi-label").textContent = orgWide ? "Organization Requests" : "My Requests";
+      document.getElementById("ff-req-kpi-total").textContent = rs.totalRequests;
+      document.getElementById("ff-req-kpi-sub").textContent = `${rs.draftRequests} draft • ${rs.rejectedRequests} rejected`;
+      document.getElementById("ff-req-kpi-pending").textContent = rs.pendingRequests;
+      document.getElementById("ff-req-kpi-completed").textContent = `${rs.completedRequests} completed`;
+
+      document.getElementById("ff-dash-task-pending").textContent = ts.myAssignedPending + ts.myInProgress;
+      document.getElementById("ff-dash-task-unassigned").textContent = `${ts.eligibleUnassigned} eligible unassigned`;
+      document.getElementById("ff-dash-task-overdue").textContent = ts.overdueOpen;
+      document.getElementById("ff-dash-task-high").textContent = `${ts.highPriorityOpen} high/urgent`;
+
+      const reqHost = document.getElementById("ff-dash-recent-requests");
+      const reqItems = recentReqRes.data?.items || [];
+      if (reqHost) {
+        reqHost.innerHTML = reqItems.length === 0
+          ? `<div class="small text-muted">No requests submitted yet.</div>`
+          : reqItems
+              .map(
+                (r) => `
+              <a href="request-detail.html?requestId=${encodeURIComponent(r.id)}" class="d-flex justify-content-between align-items-center p-2 mb-2 rounded border text-decoration-none bg-light">
+                <div class="text-truncate me-2">
+                  <div class="fw-semibold small text-dark text-truncate">${escapeHtml(r.requestNumber)} — ${escapeHtml(r.title)}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(r.workflowName)}</div>
+                </div>
+                ${statusBadge(r.status)}
+              </a>
+            `
+              )
+              .join("");
+      }
+
+      const taskHost = document.getElementById("ff-dash-recent-tasks");
+      const taskItems = recentTaskRes.data?.items || [];
+      if (taskHost) {
+        taskHost.innerHTML = taskItems.length === 0
+          ? `<div class="small text-muted">Your task inbox is clear.</div>`
+          : taskItems
+              .map(
+                (t) => `
+              <a href="task-detail.html?id=${encodeURIComponent(t.id)}" class="d-flex justify-content-between align-items-center p-2 mb-2 rounded border text-decoration-none bg-light">
+                <div class="text-truncate me-2">
+                  <div class="fw-semibold small text-dark text-truncate">${escapeHtml(t.taskNumber)} — ${escapeHtml(t.title)}</div>
+                  <div class="text-muted" style="font-size: 0.75rem;">${escapeHtml(t.workflowName)}</div>
+                </div>
+                ${statusBadge(t.status)}
+              </a>
+            `
+              )
+              .join("");
+      }
+    } catch {
+      // Non-blocking if stats fail
+    }
+  }
+
   async function refreshDashboard() {
     showError("");
     try {
@@ -279,6 +350,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         await loadMemberDashboard();
       }
+      await loadRequestAndTaskOverview(isAdmin, isManager);
     } catch (err) {
       showError(err.message || "Could not load dashboard metrics from the backend.");
     }

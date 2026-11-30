@@ -145,6 +145,7 @@ window.FlowUI = (() => {
       PUBLISHED: ["ff-badge-success", "Published"],
       ARCHIVED: ["ff-badge-neutral", "Archived"],
       RUNNING: ["ff-badge-blue", "Running"],
+      SUBMITTED: ["ff-badge-blue", "Submitted"],
       WAITING_FOR_APPROVAL: ["ff-badge-warning", "Waiting for Approval"],
       CANCELLED: ["ff-badge-neutral", "Cancelled"],
       FAILED: ["ff-badge-danger", "Failed"]
@@ -225,6 +226,7 @@ window.FlowUI = (() => {
     const map = {
       URGENT: ["ff-badge-danger", "Urgent"],
       HIGH: ["ff-badge-warning", "High"],
+      NORMAL: ["ff-badge-blue", "Normal"],
       MEDIUM: ["ff-badge-blue", "Medium"],
       LOW: ["ff-badge-neutral", "Low"]
     };

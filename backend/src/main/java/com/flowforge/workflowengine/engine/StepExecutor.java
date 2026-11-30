@@ -7,6 +7,8 @@ import com.flowforge.workflowengine.ExecutionEventType;
 import com.flowforge.workflowengine.InstanceStatus;
 import com.flowforge.workflowengine.entity.WorkflowExecutionEvent;
 import com.flowforge.workflowengine.entity.WorkflowInstance;
+import com.flowforge.workflowengine.event.ApprovalStepReachedEvent;
+import com.flowforge.workflowengine.event.WorkflowInstanceCompletedEvent;
 import com.flowforge.workflowengine.exception.InvalidTransitionException;
 import com.flowforge.workflowengine.exception.MaxTransitionsExceededException;
 import com.flowforge.workflowengine.repository.WorkflowExecutionEventRepository;
@@ -14,6 +16,7 @@ import com.flowforge.workflowengine.transition.TransitionResolver;
 import com.flowforge.workflowengine.transition.TransitionResolver.WorkflowJsonMapperBridge;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -30,6 +33,7 @@ public class StepExecutor {
     private final WorkflowExecutionEventRepository eventRepository;
     private final TransitionResolver transitionResolver;
     private final WorkflowJsonMapperBridge jsonMapperBridge;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${flowforge.engine.max-auto-transitions:20}")
     private int maxAutoTransitions;
@@ -97,6 +101,7 @@ public class StepExecutor {
         instance.setCurrentStep(step);
         recordEvent(instance, ExecutionEventType.APPROVAL_REQUIRED, step,
             "Waiting for approval at step: " + step.getName());
+        eventPublisher.publishEvent(new ApprovalStepReachedEvent(instance, step));
         return StepExecutionResult.PAUSE;
     }
 
@@ -129,6 +134,7 @@ public class StepExecutor {
         instance.setCompletedAt(Instant.now());
         recordEvent(instance, ExecutionEventType.WORKFLOW_COMPLETED, step,
             "Workflow completed successfully at step: " + step.getName());
+        eventPublisher.publishEvent(new WorkflowInstanceCompletedEvent(instance));
         return StepExecutionResult.TERMINAL;
     }
 

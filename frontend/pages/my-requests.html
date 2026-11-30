@@ -20,10 +20,10 @@
         <div class="ff-page-header">
           <div>
             <h2 class="h4 fw-bold mb-0">My Requests</h2>
-            <p class="ff-page-subtitle">Track workflow instances you initiated and inspect their live execution state.</p>
+            <p class="ff-page-subtitle">Create drafts, submit workflow requests, and track live approval progress.</p>
           </div>
           <div class="d-flex flex-wrap gap-2">
-            <a href="workflows.html" class="ff-btn ff-btn-primary">+ Start New Request</a>
+            <a href="workflows.html" class="ff-btn ff-btn-primary">+ New Request</a>
           </div>
         </div>
 
@@ -32,22 +32,25 @@
         <div class="ff-card">
           <div class="ff-card-header">
             <div>
-              <h3 class="ff-card-title">Workflow Instances</h3>
-              <div class="small text-muted">Filter by status or scope to view running, waiting, or completed requests.</div>
+              <h3 class="ff-card-title">Request Directory</h3>
+              <div class="small text-muted">Search by request number or title, or filter by status and workflow.</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
-              <select id="ff-req-scope" class="form-select ff-form-select form-select-sm" style="width: 160px;" aria-label="Scope">
+              <input type="search" id="ff-req-search" class="form-control ff-form-control form-control-sm" style="width: 190px;" placeholder="Search FF-2026-... or title">
+              <select id="ff-req-scope" class="form-select ff-form-select form-select-sm" style="width: 155px;" aria-label="Scope">
                 <option value="mine">My Requests</option>
                 <option value="org" class="d-none" id="ff-req-scope-org">All Organization</option>
               </select>
-              <select id="ff-req-status" class="form-select ff-form-select form-select-sm" style="width: 190px;" aria-label="Filter by status">
+              <select id="ff-req-status" class="form-select ff-form-select form-select-sm" style="width: 185px;" aria-label="Filter by status">
                 <option value="">All Statuses</option>
-                <option value="RUNNING">Running</option>
+                <option value="DRAFT">Draft</option>
+                <option value="SUBMITTED">Submitted</option>
+                <option value="IN_PROGRESS">In Progress</option>
                 <option value="WAITING_FOR_APPROVAL">Waiting for Approval</option>
-                <option value="COMPLETED">Completed</option>
+                <option value="APPROVED">Approved</option>
                 <option value="REJECTED">Rejected</option>
+                <option value="COMPLETED">Completed</option>
                 <option value="CANCELLED">Cancelled</option>
-                <option value="FAILED">Failed</option>
               </select>
             </div>
           </div>
@@ -57,11 +60,11 @@
               <table class="table ff-table align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>Workflow</th>
-                    <th>Version</th>
+                    <th>Request #</th>
+                    <th>Title &amp; Workflow</th>
                     <th>Current Step</th>
                     <th>Status</th>
-                    <th>Started</th>
+                    <th>Submitted / Updated</th>
                     <th>Actions</th>
                   </tr>
                 </thead>

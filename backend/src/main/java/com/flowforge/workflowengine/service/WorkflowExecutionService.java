@@ -35,6 +35,7 @@ import com.flowforge.workflowengine.engine.StepExecutor;
 import com.flowforge.workflowengine.entity.WorkflowExecutionEvent;
 import com.flowforge.workflowengine.entity.WorkflowInstance;
 import com.flowforge.workflowengine.entity.WorkflowInstanceData;
+import com.flowforge.workflowengine.event.WorkflowInstanceCancelledEvent;
 import com.flowforge.workflowengine.exception.ConditionEvaluationException;
 import com.flowforge.workflowengine.exception.InvalidTransitionException;
 import com.flowforge.workflowengine.exception.MaxTransitionsExceededException;
@@ -44,6 +45,7 @@ import com.flowforge.workflowengine.repository.WorkflowExecutionEventRepository;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
 import com.flowforge.workflowengine.repository.WorkflowInstanceRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -56,6 +58,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Service
@@ -81,6 +84,7 @@ public class WorkflowExecutionService {
     private final FormDataValidator formDataValidator;
     private final StepExecutor stepExecutor;
     private final WorkflowJsonMapper workflowJsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(noRollbackFor = {
         MaxTransitionsExceededException.class,
@@ -88,6 +92,19 @@ public class WorkflowExecutionService {
         ConditionEvaluationException.class
     })
     public WorkflowInstanceResponse startWorkflow(CustomUserDetails principal, StartWorkflowRequest request) {
+        return startWorkflow(principal, request, null);
+    }
+
+    @Transactional(noRollbackFor = {
+        MaxTransitionsExceededException.class,
+        InvalidTransitionException.class,
+        ConditionEvaluationException.class
+    })
+    public WorkflowInstanceResponse startWorkflow(
+        CustomUserDetails principal,
+        StartWorkflowRequest request,
+        Consumer<WorkflowInstance> onInstanceCreated
+    ) {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
         UUID userId = NullSafe.uuid(principal.getId());
 
@@ -127,6 +144,10 @@ public class WorkflowExecutionService {
         instance.setIdempotencyKey(request.idempotencyKey());
         instance.setStartedAt(Instant.now());
         instance = instanceRepository.save(instance);
+
+        if (onInstanceCreated != null) {
+            onInstanceCreated.accept(instance);
+        }
 
         persistFormData(instance, formFields, request.formData());
 
@@ -240,6 +261,7 @@ public class WorkflowExecutionService {
             : "Workflow cancelled by " + actor.getFullName();
 
         recordEvent(instance, ExecutionEventType.WORKFLOW_CANCELLED, instance.getCurrentStep(), actor, reason);
+        eventPublisher.publishEvent(new WorkflowInstanceCancelledEvent(instance, actor, reason));
 
         return toResponse(instance, loadFormDataMap(instance.getId()));
     }

@@ -167,6 +167,67 @@
           </div>
         </section>
 
+        <!-- Shared Request & Task Overview (Phase 7 Live Aggregation) -->
+        <section id="ff-workflow-stats-section" class="mb-4">
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="ff-stat-label" id="ff-req-kpi-label">My Requests</div>
+                <div class="ff-stat-value" id="ff-req-kpi-total">—</div>
+                <div class="small text-secondary" id="ff-req-kpi-sub">Loading...</div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="ff-stat-label">Pending / Waiting</div>
+                <div class="ff-stat-value text-warning" id="ff-req-kpi-pending">—</div>
+                <div class="small text-secondary" id="ff-req-kpi-completed">— completed</div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="ff-stat-label">My Inbox Tasks</div>
+                <div class="ff-stat-value text-primary" id="ff-dash-task-pending">—</div>
+                <div class="small text-secondary" id="ff-dash-task-unassigned">— eligible unassigned</div>
+              </div>
+            </div>
+            <div class="col-sm-6 col-xl-3">
+              <div class="ff-card ff-stat-card h-100">
+                <div class="ff-stat-label">High Priority / Overdue</div>
+                <div class="ff-stat-value text-danger" id="ff-dash-task-overdue">—</div>
+                <div class="small text-secondary" id="ff-dash-task-high">— high/urgent</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-lg-6">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <h3 class="ff-card-title">Recent Requests</h3>
+                  <a href="my-requests.html" class="small fw-semibold">View All &rarr;</a>
+                </div>
+                <div class="ff-card-body" id="ff-dash-recent-requests">
+                  <div class="ff-skeleton mb-2" style="height: 40px;"></div>
+                  <div class="ff-skeleton" style="height: 40px;"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <div class="ff-card h-100">
+                <div class="ff-card-header">
+                  <h3 class="ff-card-title">Pending Inbox Tasks</h3>
+                  <a href="tasks.html" class="small fw-semibold">Open Inbox &rarr;</a>
+                </div>
+                <div class="ff-card-body" id="ff-dash-recent-tasks">
+                  <div class="ff-skeleton mb-2" style="height: 40px;"></div>
+                  <div class="ff-skeleton" style="height: 40px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- Shared Quick Actions + Upcoming Module Status -->
         <div class="row g-3">
           <div class="col-lg-7">

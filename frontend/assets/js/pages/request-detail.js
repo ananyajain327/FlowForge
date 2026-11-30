@@ -1,5 +1,5 @@
 /**
- * FlowForge Workflow Instance Detail & Execution Timeline Page (Phase 6)
+ * FlowForge Request & Workflow Instance Detail Page (Phase 6 + Phase 7)
  */
 document.addEventListener("DOMContentLoaded", () => {
   window.FlowShell.init({
@@ -7,8 +7,9 @@ document.addEventListener("DOMContentLoaded", () => {
     pageTitle: "Request Details"
   });
 
-  const { escapeHtml, statusBadge, formatDate } = window.FlowUI;
+  const { escapeHtml, statusBadge, priorityBadge, formatDate } = window.FlowUI;
   const params = new URLSearchParams(window.location.search);
+  const requestId = params.get("requestId");
   const instanceId = params.get("id");
 
   function showAlert(message) {
@@ -23,18 +24,11 @@ document.addEventListener("DOMContentLoaded", () => {
     el.classList.remove("d-none");
   }
 
-  function eventBadgeClass(eventType) {
-    switch (eventType) {
-      case "WORKFLOW_COMPLETED":
-        return "ff-timeline-dot--success";
-      case "WORKFLOW_FAILED":
-      case "WORKFLOW_CANCELLED":
-        return "ff-timeline-dot--danger";
-      case "APPROVAL_REQUIRED":
-        return "ff-timeline-dot--warning";
-      default:
-        return "ff-timeline-dot--info";
-    }
+  function eventBadgeClass(type) {
+    if (type.includes("COMPLETED") || type.includes("APPROVED")) return "ff-timeline-dot--success";
+    if (type.includes("FAILED") || type.includes("CANCELLED") || type.includes("REJECTED")) return "ff-timeline-dot--danger";
+    if (type.includes("APPROVAL") || type.includes("WAITING")) return "ff-timeline-dot--warning";
+    return "ff-timeline-dot--info";
   }
 
   function renderTimeline(events) {
@@ -54,13 +48,13 @@ document.addEventListener("DOMContentLoaded", () => {
       .map(
         (ev) => `
       <div class="ff-timeline-item">
-        <div class="ff-timeline-dot ${eventBadgeClass(ev.eventType)}"></div>
+        <div class="ff-timeline-dot ${eventBadgeClass(ev.eventType || ev.action || "")}"></div>
         <div class="ff-timeline-content">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <span class="fw-semibold small">${escapeHtml(ev.eventType.replace(/_/g, " "))}</span>
+            <span class="fw-semibold small">${escapeHtml((ev.eventType || ev.action || "EVENT").replace(/_/g, " "))}</span>
             <span class="text-muted" style="font-size: 0.75rem;">${escapeHtml(formatDate(ev.occurredAt))}</span>
           </div>
-          <div class="small text-secondary mt-1">${escapeHtml(ev.description || "—")}</div>
+          <div class="small text-secondary mt-1">${escapeHtml(ev.description || ev.details || "—")}</div>
           ${
             ev.stepName
               ? `<div class="text-muted mt-1" style="font-size: 0.75rem;">Step: <code>${escapeHtml(ev.stepKey)}</code> (${escapeHtml(ev.stepName)})</div>`
@@ -97,64 +91,196 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  async function loadInstance() {
-    if (!instanceId) {
-      showAlert("No workflow instance ID specified in the URL.");
+  function renderTasks(tasks) {
+    const host = document.getElementById("ff-req-tasks-host");
+    const countEl = document.getElementById("ff-req-task-count");
+    if (!host) return;
+    const list = tasks || [];
+    if (countEl) countEl.textContent = `${list.length} task${list.length === 1 ? "" : "s"}`;
+
+    if (list.length === 0) {
+      host.innerHTML = `<div class="small text-muted">No tasks generated for this request yet.</div>`;
       return;
     }
 
-    showAlert("");
-    try {
-      const [instRes, histRes, stepRes] = await Promise.all([
-        window.FlowApi.getWorkflowInstance(instanceId),
-        window.FlowApi.getWorkflowInstanceHistory(instanceId),
-        window.FlowApi.getWorkflowInstanceCurrentStep(instanceId)
-      ]);
+    host.innerHTML = list
+      .map(
+        (t) => `
+      <div class="p-2 mb-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
+        <div>
+          <div class="fw-semibold small"><code>${escapeHtml(t.taskNumber)}</code> — ${escapeHtml(t.title)}</div>
+          <div class="text-muted" style="font-size: 0.78rem;">
+            Assignee: ${escapeHtml(t.assignedUserName || (t.assignedRoleName ? `Role: ${t.assignedRoleName}` : "Unassigned"))}
+            ${t.dueAt ? `• Due ${escapeHtml(formatDate(t.dueAt))}` : ""}
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+          ${priorityBadge(t.priority)}
+          ${statusBadge(t.status)}
+          <a href="task-detail.html?id=${encodeURIComponent(t.id)}" class="ff-btn ff-btn-outline ff-btn-sm">Open</a>
+        </div>
+      </div>
+    `
+      )
+      .join("");
+  }
 
-      const inst = instRes.data;
-      const step = stepRes.data;
+  function renderComments(comments) {
+    const host = document.getElementById("ff-req-comments-host");
+    const countEl = document.getElementById("ff-req-comment-count");
+    if (!host) return;
+    const list = comments || [];
+    if (countEl) countEl.textContent = `${list.length}`;
 
-      document.getElementById("ff-inst-title").textContent = inst.workflowName;
-      document.getElementById("ff-inst-subtitle").textContent = `${inst.workflowCode} • Instance ${inst.id}`;
-      document.getElementById("ff-inst-status-badge").innerHTML = statusBadge(inst.status);
-      document.getElementById("ff-inst-version").textContent = `v${inst.versionNumber}`;
-      document.getElementById("ff-inst-current-step").textContent = inst.currentStepName || "—";
-      document.getElementById("ff-inst-step-type").textContent = step?.stepType ? `Type: ${step.stepType}` : "No active step";
-      document.getElementById("ff-inst-initiator").textContent = inst.initiatedByName;
-      document.getElementById("ff-inst-started").textContent = `Started ${formatDate(inst.startedAt)}`;
-      document.getElementById("ff-inst-completed").textContent = inst.completedAt ? formatDate(inst.completedAt) : "In progress";
-      document.getElementById("ff-inst-updated").textContent = `Updated ${formatDate(inst.updatedAt)}`;
+    if (list.length === 0) {
+      host.innerHTML = `<div class="small text-muted">No comments yet.</div>`;
+      return;
+    }
 
-      const cancelBtn = document.getElementById("ff-inst-cancel-btn");
-      if (cancelBtn) {
-        const canCancel = inst.status === "RUNNING" || inst.status === "WAITING_FOR_APPROVAL";
-        cancelBtn.classList.toggle("d-none", !canCancel);
-        cancelBtn.onclick = () => {
-          window.FlowUI.confirmAction({
-            title: "Cancel Workflow Request",
-            message: `Cancel "${inst.workflowName}"? This stops execution immediately.`,
-            confirmLabel: "Cancel Request",
-            confirmClass: "ff-btn-danger",
-            onConfirm: async (modal) => {
-              try {
-                await window.FlowApi.cancelWorkflowInstance(inst.id, "Cancelled from instance detail page");
-                modal.hide();
-                window.FlowUI.toast("Workflow instance cancelled.", "success");
-                await loadInstance();
-              } catch (err) {
-                window.FlowUI.toast(err.message || "Could not cancel workflow instance.", "danger");
-              }
+    host.innerHTML = list
+      .map(
+        (c) => `
+      <div class="p-2 mb-2 border rounded bg-light">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <span class="fw-semibold small">${escapeHtml(c.authorName)}</span>
+          <span class="text-muted" style="font-size: 0.74rem;">${escapeHtml(formatDate(c.createdAt))}</span>
+        </div>
+        <div class="small">${escapeHtml(c.body)}</div>
+      </div>
+    `
+      )
+      .join("");
+  }
+
+  async function loadRequestMode(id) {
+    const res = await window.FlowApi.getRequest(id);
+    const req = res.data;
+
+    document.getElementById("ff-inst-title").textContent = `${req.requestNumber} — ${req.title}`;
+    document.getElementById("ff-inst-subtitle").textContent = req.description || `${req.workflowName} (${req.workflowCode})`;
+    document.getElementById("ff-inst-status-badge").innerHTML = statusBadge(req.status);
+    document.getElementById("ff-inst-workflow").textContent = req.workflowName;
+    document.getElementById("ff-inst-version").textContent = req.versionNumber ? `Version v${req.versionNumber}` : "Draft (not yet pinned)";
+    document.getElementById("ff-inst-current-step").textContent = req.currentStepName || (req.status === "DRAFT" ? "Draft" : "—");
+    document.getElementById("ff-inst-step-type").textContent = req.currentStepKey ? `Step: ${req.currentStepKey}` : "No active step";
+    document.getElementById("ff-inst-initiator").textContent = req.requesterName;
+    document.getElementById("ff-inst-dept").textContent = req.departmentName || "No department";
+    document.getElementById("ff-inst-started").textContent = req.submittedAt ? `Submitted ${formatDate(req.submittedAt)}` : "Not yet submitted";
+    document.getElementById("ff-inst-completed").textContent = req.completedAt ? `Completed ${formatDate(req.completedAt)}` : `Updated ${formatDate(req.updatedAt)}`;
+
+    const submitBtn = document.getElementById("ff-req-submit-btn");
+    if (submitBtn) {
+      submitBtn.classList.toggle("d-none", req.status !== "DRAFT");
+      submitBtn.onclick = () => {
+        window.FlowUI.confirmAction({
+          title: "Submit Draft Request",
+          message: `Submit ${req.requestNumber} to start workflow execution?`,
+          confirmLabel: "Submit",
+          confirmClass: "ff-btn-primary",
+          onConfirm: async (modal) => {
+            try {
+              await window.FlowApi.submitRequestDraft(req.id);
+              modal.hide();
+              window.FlowUI.toast("Request submitted.", "success");
+              await load();
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Could not submit draft.", "danger");
             }
-          });
-        };
-      }
+          }
+        });
+      };
+    }
 
-      renderTimeline(histRes.data);
-      renderFormData(inst.formData);
-    } catch (err) {
-      showAlert(err.message || "Failed to load workflow instance.");
+    const cancelBtn = document.getElementById("ff-inst-cancel-btn");
+    if (cancelBtn) {
+      const canCancel = ["DRAFT", "SUBMITTED", "IN_PROGRESS", "WAITING_FOR_APPROVAL"].includes(req.status);
+      cancelBtn.classList.toggle("d-none", !canCancel);
+      cancelBtn.onclick = () => {
+        window.FlowUI.confirmAction({
+          title: "Cancel Request",
+          message: `Cancel ${req.requestNumber}? Active workflow execution and open tasks will be cancelled.`,
+          confirmLabel: "Cancel Request",
+          confirmClass: "ff-btn-danger",
+          onConfirm: async (modal) => {
+            try {
+              await window.FlowApi.cancelRequest(req.id, "Cancelled from request detail page");
+              modal.hide();
+              window.FlowUI.toast("Request cancelled.", "success");
+              await load();
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Could not cancel request.", "danger");
+            }
+          }
+        });
+      };
+    }
+
+    const combinedTimeline =
+      req.executionHistory && req.executionHistory.length > 0 ? req.executionHistory : req.activity;
+    renderTimeline(combinedTimeline);
+    renderFormData(req.formData);
+    renderTasks(req.tasks);
+    renderComments(req.comments);
+
+    const commentForm = document.getElementById("ff-req-comment-form");
+    if (commentForm) {
+      commentForm.classList.remove("d-none");
+      commentForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("ff-req-comment-input");
+        const body = input.value.trim();
+        if (!body) return;
+        try {
+          await window.FlowApi.addRequestComment(req.id, body);
+          input.value = "";
+          window.FlowUI.toast("Comment posted.", "success");
+          await load();
+        } catch (err) {
+          window.FlowUI.toast(err.message || "Failed to post comment.", "danger");
+        }
+      };
     }
   }
 
-  loadInstance();
+  async function loadInstanceMode(id) {
+    const [instRes, histRes, stepRes] = await Promise.all([
+      window.FlowApi.getWorkflowInstance(id),
+      window.FlowApi.getWorkflowInstanceHistory(id),
+      window.FlowApi.getWorkflowInstanceCurrentStep(id)
+    ]);
+    const inst = instRes.data;
+    const step = stepRes.data;
+
+    document.getElementById("ff-inst-title").textContent = inst.workflowName;
+    document.getElementById("ff-inst-subtitle").textContent = `${inst.workflowCode} • Instance ${inst.id}`;
+    document.getElementById("ff-inst-status-badge").innerHTML = statusBadge(inst.status);
+    document.getElementById("ff-inst-workflow").textContent = inst.workflowName;
+    document.getElementById("ff-inst-version").textContent = `v${inst.versionNumber}`;
+    document.getElementById("ff-inst-current-step").textContent = inst.currentStepName || "—";
+    document.getElementById("ff-inst-step-type").textContent = step?.stepType ? `Type: ${step.stepType}` : "No active step";
+    document.getElementById("ff-inst-initiator").textContent = inst.initiatedByName;
+    document.getElementById("ff-inst-dept").textContent = "—";
+    document.getElementById("ff-inst-started").textContent = `Started ${formatDate(inst.startedAt)}`;
+    document.getElementById("ff-inst-completed").textContent = inst.completedAt ? formatDate(inst.completedAt) : "In progress";
+
+    renderTimeline(histRes.data);
+    renderFormData(inst.formData);
+  }
+
+  async function load() {
+    showAlert("");
+    try {
+      if (requestId) {
+        await loadRequestMode(requestId);
+      } else if (instanceId) {
+        await loadInstanceMode(instanceId);
+      } else {
+        showAlert("No request ID specified in the URL.");
+      }
+    } catch (err) {
+      showAlert(err.message || "Failed to load request details.");
+    }
+  }
+
+  load();
 });

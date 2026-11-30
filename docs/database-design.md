@@ -68,6 +68,7 @@ All database schema changes are managed exclusively through **Flyway** SQL migra
 - **Phase 4 (`V3__phase4_org_dept_user_invitations.sql` — Implemented)**: Organization contact/industry/status, department description/manager/status, and `invitations`
 - **Phase 5 (`V4__phase5_workflows_and_forms.sql` — Implemented)**: `workflows`, `workflow_versions`, `workflow_steps`, `workflow_transitions`, `workflow_form_definitions`, `workflow_form_fields`, `workflow_templates`
 - **Phase 6 (`V5__phase6_workflow_execution_engine.sql` — Implemented)**: `workflow_instances`, `workflow_instance_data`, `workflow_execution_events`
-- **Phase 7–8 (`V6__runtime_tasks_approvals.sql`)**: `tasks`, `approvals`
-- **Phase 9–10 (`V7__sla_notifications_audit.sql`)**: `sla_policies`, `sla_events`, `notifications`, `notification_preferences`, `audit_events`
-- **Phase 12 (`V8__ai_generations.sql`)**: `ai_workflow_generations`
+- **Phase 7 (`V6__phase7_requests_and_tasks.sql` — Implemented)**: `flow_sequences`, `requests`, `tasks`, `task_assignments`, `request_comments`, `task_comments`, `request_activity`, `task_activity`
+- **Phase 8 (`V7__approvals.sql`)**: `approvals`
+- **Phase 9–10 (`V8__sla_notifications_audit.sql`)**: `sla_policies`, `sla_events`, `notifications`, `notification_preferences`, `audit_events`
+- **Phase 12 (`V9__ai_generations.sql`)**: `ai_workflow_generations`

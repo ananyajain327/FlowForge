@@ -344,6 +344,111 @@ window.FlowApi = (() => {
     });
   }
 
+  // Requests (Phase 7)
+  function createRequest(body) {
+    return request("/requests", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function listRequests(params = {}) {
+    return request(`/requests${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getRequestStats(orgWide = false) {
+    return request(`/requests/stats${buildQueryString({ orgWide })}`, { method: "GET" });
+  }
+
+  function getRequest(id) {
+    return request(`/requests/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function updateRequestDraft(id, body) {
+    return request(`/requests/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function deleteRequestDraft(id) {
+    return request(`/requests/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  function submitRequestDraft(id) {
+    return request(`/requests/${encodeURIComponent(id)}/submit`, { method: "POST" });
+  }
+
+  function cancelRequest(id, reason = null) {
+    return request(`/requests/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason })
+    });
+  }
+
+  function addRequestComment(id, body) {
+    return request(`/requests/${encodeURIComponent(id)}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body })
+    });
+  }
+
+  function updateRequestComment(id, commentId, body) {
+    return request(`/requests/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ body })
+    });
+  }
+
+  // Tasks & Inbox (Phase 7)
+  function getMyTaskInbox(params = {}) {
+    return request(`/tasks/my-inbox${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function listTasks(params = {}) {
+    return request(`/tasks${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getTaskStats() {
+    return request("/tasks/stats", { method: "GET" });
+  }
+
+  function getTask(id) {
+    return request(`/tasks/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function assignTask(id, body) {
+    return request(`/tasks/${encodeURIComponent(id)}/assign`, {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateTaskStatus(id, body) {
+    return request(`/tasks/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function getTaskHistory(id) {
+    return request(`/tasks/${encodeURIComponent(id)}/history`, { method: "GET" });
+  }
+
+  function addTaskComment(id, body) {
+    return request(`/tasks/${encodeURIComponent(id)}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body })
+    });
+  }
+
+  function updateTaskComment(id, commentId, body) {
+    return request(`/tasks/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ body })
+    });
+  }
+
   return {
     ApiError,
     request,
@@ -396,6 +501,25 @@ window.FlowApi = (() => {
     getWorkflowInstanceHistory,
     getWorkflowInstanceCurrentStep,
     cancelWorkflowInstance,
-    listInstancesForWorkflow
+    listInstancesForWorkflow,
+    createRequest,
+    listRequests,
+    getRequestStats,
+    getRequest,
+    updateRequestDraft,
+    deleteRequestDraft,
+    submitRequestDraft,
+    cancelRequest,
+    addRequestComment,
+    updateRequestComment,
+    getMyTaskInbox,
+    listTasks,
+    getTaskStats,
+    getTask,
+    assignTask,
+    updateTaskStatus,
+    getTaskHistory,
+    addTaskComment,
+    updateTaskComment
   };
 })();

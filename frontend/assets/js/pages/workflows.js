@@ -144,17 +144,37 @@ document.addEventListener("DOMContentLoaded", () => {
       const formDef = wf.activeVersion?.form || null;
 
       window.FlowUI.openModal({
-        title: `Start Workflow: ${workflowName || wf.name}`,
+        title: `New Request: ${workflowName || wf.name}`,
         bodyHtml: `
+          <div class="mb-3">
+            <label for="ff-req-title" class="ff-form-label">Request Title <span class="text-danger">*</span></label>
+            <input type="text" id="ff-req-title" class="form-control ff-form-control" value="${escapeHtml(wf.name)}" maxlength="200" required>
+          </div>
+          <div class="mb-3">
+            <label for="ff-req-desc" class="ff-form-label">Description (Optional)</label>
+            <textarea id="ff-req-desc" class="form-control ff-form-control" rows="2" maxlength="1000" placeholder="Add context for approvers"></textarea>
+          </div>
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="ff-req-save-draft">
+            <label class="form-check-label small" for="ff-req-save-draft">Save as Draft (do not submit yet)</label>
+          </div>
           <div id="ff-start-wf-form-host">
             <div class="text-muted small">Loading request form...</div>
           </div>
         `,
         confirmLabel: "Submit Request",
         onConfirm: async (modal) => {
+          const title = document.getElementById("ff-req-title")?.value.trim();
+          const description = document.getElementById("ff-req-desc")?.value.trim() || null;
+          const saveAsDraft = Boolean(document.getElementById("ff-req-save-draft")?.checked);
+          if (!title) {
+            window.FlowUI.toast("Request title is required.", "warning");
+            return;
+          }
+
           const host = document.getElementById("ff-start-wf-form-host");
           const dynForm = host?.querySelector(".ff-dynamic-rendered-form");
-          if (dynForm) {
+          if (!saveAsDraft && dynForm) {
             dynForm.classList.add("was-validated");
             if (!dynForm.checkValidity()) {
               window.FlowUI.toast("Please fill in all required fields.", "warning");
@@ -167,16 +187,22 @@ document.addEventListener("DOMContentLoaded", () => {
             : `ff-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
           try {
-            const created = await window.FlowApi.startWorkflowInstance({
+            const created = await window.FlowApi.createRequest({
               workflowId: wf.id,
+              title,
+              description,
               formData,
-              idempotencyKey
+              saveAsDraft,
+              idempotencyKey: saveAsDraft ? null : idempotencyKey
             });
             modal.hide();
-            window.FlowUI.toast("Workflow instance started.", "success");
-            window.location.href = `request-detail.html?id=${encodeURIComponent(created.data.id)}`;
+            window.FlowUI.toast(
+              saveAsDraft ? "Request draft saved." : "Request submitted.",
+              "success"
+            );
+            window.location.href = `request-detail.html?requestId=${encodeURIComponent(created.data.id)}`;
           } catch (err) {
-            window.FlowUI.toast(err.message || "Failed to start workflow.", "danger");
+            window.FlowUI.toast(err.message || "Failed to create request.", "danger");
           }
         }
       });
