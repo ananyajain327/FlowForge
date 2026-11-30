@@ -519,7 +519,8 @@ class WorkflowExecutionIntegrationTest {
         return Objects.requireNonNull(hasSize(size));
     }
 
-    private static <T> @NonNull Matcher<Iterable<? super T>> nnHasItem(T item) {
+    @NonNull
+    private static <T> Matcher<Iterable<? super T>> nnHasItem(T item) {
         return Objects.requireNonNull(hasItem(item));
     }
 }
