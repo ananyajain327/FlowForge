@@ -68,6 +68,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const params = new URLSearchParams(window.location.search);
   const key = params.get("module") || "workflows";
+  if (key === "workflows") {
+    window.location.replace("workflows.html");
+    return;
+  }
   if (key === "users") {
     window.location.replace("users.html");
     return;

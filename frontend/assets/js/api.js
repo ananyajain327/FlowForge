@@ -4,12 +4,13 @@
  */
 window.FlowApi = (() => {
   class ApiError extends Error {
-    constructor(message, status, errorCode = null, fieldErrors = null) {
+    constructor(message, status, errorCode = null, fieldErrors = null, data = null) {
       super(message);
       this.name = "ApiError";
       this.status = status;
       this.errorCode = errorCode;
       this.fieldErrors = fieldErrors;
+      this.data = data;
     }
   }
 
@@ -66,7 +67,7 @@ window.FlowApi = (() => {
         }
       }
       const errorMessage = payload?.message || `Request failed with status ${response.status}`;
-      throw new ApiError(errorMessage, response.status, payload?.errorCode, payload?.fieldErrors);
+      throw new ApiError(errorMessage, response.status, payload?.errorCode, payload?.fieldErrors, payload?.data);
     }
 
     return payload;
@@ -240,6 +241,72 @@ window.FlowApi = (() => {
     return request(`/invitations/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
+  // Workflows & Templates (Phase 5)
+  function getWorkflowDashboard() {
+    return request("/workflows/dashboard", { method: "GET" });
+  }
+
+  function listWorkflows(params = {}) {
+    return request(`/workflows${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getWorkflow(id) {
+    return request(`/workflows/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createWorkflow(body) {
+    return request("/workflows", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateWorkflow(id, body) {
+    return request(`/workflows/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function deleteWorkflow(id) {
+    return request(`/workflows/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  function updateWorkflowStatus(id, status) {
+    return request(`/workflows/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status })
+    });
+  }
+
+  function validateWorkflow(id) {
+    return request(`/workflows/${encodeURIComponent(id)}/validate`, { method: "POST" });
+  }
+
+  function publishWorkflow(id) {
+    return request(`/workflows/${encodeURIComponent(id)}/publish`, { method: "POST" });
+  }
+
+  function duplicateWorkflow(id) {
+    return request(`/workflows/${encodeURIComponent(id)}/duplicate`, { method: "POST" });
+  }
+
+  function listWorkflowVersions(id) {
+    return request(`/workflows/${encodeURIComponent(id)}/versions`, { method: "GET" });
+  }
+
+  function listWorkflowTemplates() {
+    return request("/workflow-templates", { method: "GET" });
+  }
+
+  function getWorkflowTemplate(id) {
+    return request(`/workflow-templates/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createWorkflowFromTemplate(templateId) {
+    return request(`/workflows/from-template/${encodeURIComponent(templateId)}`, { method: "POST" });
+  }
+
   return {
     ApiError,
     request,
@@ -271,6 +338,20 @@ window.FlowApi = (() => {
     listInvitations,
     validateInvitation,
     acceptInvitation,
-    revokeInvitation
+    revokeInvitation,
+    getWorkflowDashboard,
+    listWorkflows,
+    getWorkflow,
+    createWorkflow,
+    updateWorkflow,
+    deleteWorkflow,
+    updateWorkflowStatus,
+    validateWorkflow,
+    publishWorkflow,
+    duplicateWorkflow,
+    listWorkflowVersions,
+    listWorkflowTemplates,
+    getWorkflowTemplate,
+    createWorkflowFromTemplate
   };
 })();

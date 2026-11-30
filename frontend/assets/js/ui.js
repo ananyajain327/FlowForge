@@ -141,7 +141,9 @@ window.FlowUI = (() => {
       CHANGES_REQUESTED: ["ff-badge-warning", "Changes Requested"],
       OVERDUE: ["ff-badge-danger", "Overdue"],
       REJECTED: ["ff-badge-danger", "Rejected"],
-      DRAFT: ["ff-badge-neutral", "Draft"]
+      DRAFT: ["ff-badge-neutral", "Draft"],
+      PUBLISHED: ["ff-badge-success", "Published"],
+      ARCHIVED: ["ff-badge-neutral", "Archived"]
     };
     const [cls, label] = map[status] || ["ff-badge-neutral", status || "Unknown"];
     return `<span class="ff-badge ${cls}">${escapeHtml(label)}</span>`;

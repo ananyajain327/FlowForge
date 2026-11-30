@@ -24,7 +24,8 @@ window.FlowShell = (() => {
     {
       label: "Automation",
       items: [
-        { id: "workflows", label: "Workflows", href: "module-preview.html?module=workflows", icon: "git-branch" },
+        { id: "workflows", label: "Workflows", href: "workflows.html", icon: "git-branch" },
+        { id: "workflow-templates", label: "Templates", href: "workflow-templates.html", icon: "copy" },
         { id: "requests", label: "My Requests", href: "module-preview.html?module=requests", icon: "file-text" },
         { id: "tasks", label: "Task Inbox", href: "module-preview.html?module=tasks", icon: "check-square" },
         { id: "sla", label: "SLA Monitor", href: "module-preview.html?module=sla", icon: "clock" }
@@ -72,7 +73,8 @@ window.FlowShell = (() => {
       user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle>',
       building: '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><path d="M9 22v-4h6v4"></path><path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M12 6h.01"></path><path d="M12 10h.01"></path><path d="M12 14h.01"></path><path d="M16 10h.01"></path><path d="M16 14h.01"></path><path d="M8 10h.01"></path><path d="M8 14h.01"></path>',
       briefcase: '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>',
-      mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>'
+      mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>'
     };
     const path = icons[name] || icons.grid;
     return `<svg class="ff-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -160,7 +162,7 @@ window.FlowShell = (() => {
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
               <div class="fw-semibold text-white" data-ff-user-org></div>
-              <div>Phase 4 • Org &amp; User Mgmt</div>
+              <div>Phase 5 • Workflow Builder</div>
             </div>
           </div>
         </aside>

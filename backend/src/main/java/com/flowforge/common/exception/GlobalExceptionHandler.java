@@ -1,6 +1,8 @@
 package com.flowforge.common.exception;
 
 import com.flowforge.common.response.ApiResponse;
+import com.flowforge.workflow.WorkflowValidationException;
+import com.flowforge.workflow.dto.WorkflowValidationResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -44,6 +46,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleBadRequest(BadRequestException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(ApiResponse.error(ex.getMessage(), "BAD_REQUEST"));
+    }
+
+    @ExceptionHandler(WorkflowValidationException.class)
+    public ResponseEntity<ApiResponse<WorkflowValidationResponse>> handleWorkflowValidation(
+        WorkflowValidationException ex
+    ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error(ex.getMessage(), "WORKFLOW_VALIDATION_FAILED", ex.getValidation()));
     }
 
     @ExceptionHandler(ConflictException.class)

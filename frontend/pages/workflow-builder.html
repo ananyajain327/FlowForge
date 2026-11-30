@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workflow Builder — FlowForge</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230D9488'/%3E%3Cpath d='M9 11h10l4 5-4 5H9l4-5-4-5z' fill='%23FFF'/%3E%3C/svg%3E">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="../assets/css/theme.css" rel="stylesheet">
+  <link href="../assets/css/components.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ff-app-shell">
+    <div id="ff-shell-sidebar"></div>
+
+    <div class="ff-main-wrapper">
+      <div id="ff-shell-topbar"></div>
+
+      <main class="ff-main-content">
+        <!-- Builder Top Toolbar -->
+        <div class="ff-page-header">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <a href="workflows.html" class="small text-secondary text-decoration-none">← Workflows</a>
+              <span class="text-muted">/</span>
+              <span id="ff-builder-status-badge"></span>
+              <span class="ff-badge ff-badge-blue" id="ff-builder-version-badge">v1</span>
+              <span class="ff-badge ff-badge-warning d-none" id="ff-builder-dirty-badge">Unsaved changes</span>
+            </div>
+            <h2 class="h4 fw-bold mb-0" id="ff-builder-title">Loading Workflow...</h2>
+            <p class="ff-page-subtitle" id="ff-builder-subtitle">Configure steps, conditional routing, dynamic form fields, and SLA settings.</p>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-versions-btn">Version History</button>
+            <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-validate-btn">Validate</button>
+            <button type="button" class="ff-btn ff-btn-outline d-none" id="ff-save-draft-btn">Save Draft</button>
+            <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-publish-btn">Publish</button>
+          </div>
+        </div>
+
+        <div id="ff-builder-alert" class="alert alert-danger d-none" role="alert"></div>
+        <div id="ff-validation-panel" class="ff-card mb-3 d-none"></div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs ff-builder-tabs mb-3" role="tablist">
+          <li class="nav-item" role="presentation">
+            <button class="nav-link active" id="tab-flow-btn" data-bs-toggle="tab" data-bs-target="#tab-flow-pane" type="button" role="tab">1. Visual Flow &amp; Steps</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-form-btn" data-bs-toggle="tab" data-bs-target="#tab-form-pane" type="button" role="tab">2. Dynamic Form Builder</button>
+          </li>
+          <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-settings-btn" data-bs-toggle="tab" data-bs-target="#tab-settings-pane" type="button" role="tab">3. Workflow Settings &amp; SLA</button>
+          </li>
+        </ul>
+
+        <div class="tab-content">
+          <!-- Tab 1: Visual Flow & Step Inspector -->
+          <div class="tab-pane fade show active" id="tab-flow-pane" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <div class="ff-card h-100">
+                  <div class="ff-card-header">
+                    <div>
+                      <h3 class="ff-card-title">Visual Workflow Flow</h3>
+                      <div class="small text-muted">Click any node to configure its properties and outgoing route.</div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1" id="ff-add-step-actions">
+                      <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-add-approval-btn">+ Approval</button>
+                      <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-add-condition-btn">+ Condition</button>
+                    </div>
+                  </div>
+                  <div class="ff-card-body">
+                    <div class="ff-wf-flow-canvas" id="ff-flow-canvas"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="ff-card h-100">
+                  <div class="ff-card-header">
+                    <h3 class="ff-card-title">Step &amp; Routing Inspector</h3>
+                    <span class="small text-muted" id="ff-inspector-step-key"></span>
+                  </div>
+                  <div class="ff-card-body" id="ff-step-inspector"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Dynamic Form Builder & Live Preview -->
+          <div class="tab-pane fade" id="tab-form-pane" role="tabpanel">
+            <div class="row g-3">
+              <div class="col-lg-7">
+                <div class="ff-card mb-3">
+                  <div class="ff-card-header">
+                    <h3 class="ff-card-title">Form Header &amp; Fields</h3>
+                    <button type="button" class="ff-btn ff-btn-primary ff-btn-sm d-none" id="ff-add-field-btn">+ Add Field</button>
+                  </div>
+                  <div class="ff-card-body">
+                    <div class="row g-2 mb-3">
+                      <div class="col-md-6">
+                        <label for="ff-form-title" class="ff-form-label">Form Title</label>
+                        <input type="text" id="ff-form-title" class="form-control ff-form-control" maxlength="150">
+                      </div>
+                      <div class="col-md-6">
+                        <label for="ff-form-desc" class="ff-form-label">Form Description</label>
+                        <input type="text" id="ff-form-desc" class="form-control ff-form-control" maxlength="500">
+                      </div>
+                    </div>
+
+                    <div class="row g-3">
+                      <div class="col-md-5">
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Fields (Click to Edit)</div>
+                        <div class="d-flex flex-column gap-2" id="ff-form-field-list"></div>
+                      </div>
+                      <div class="col-md-7">
+                        <div class="small fw-bold text-uppercase text-muted mb-2">Field Configuration</div>
+                        <div id="ff-form-field-editor"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-5">
+                <div class="ff-card h-100">
+                  <div class="ff-card-header">
+                    <h3 class="ff-card-title">Live Form Preview</h3>
+                    <span class="ff-badge ff-badge-teal">Reusable Renderer</span>
+                  </div>
+                  <div class="ff-card-body" id="ff-form-live-preview"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 3: Workflow Settings & SLA -->
+          <div class="tab-pane fade" id="tab-settings-pane" role="tabpanel">
+            <div class="ff-card">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Workflow Metadata &amp; Basic SLA Configuration</h3>
+              </div>
+              <div class="ff-card-body">
+                <form id="ff-wf-settings-form" novalidate>
+                  <div class="row g-3">
+                    <div class="col-md-6">
+                      <label for="wf-name" class="ff-form-label">Workflow Name</label>
+                      <input type="text" id="wf-name" class="form-control ff-form-control" required minlength="2" maxlength="150">
+                    </div>
+                    <div class="col-md-3">
+                      <label for="wf-code" class="ff-form-label">Workflow Code</label>
+                      <input type="text" id="wf-code" class="form-control ff-form-control text-uppercase" maxlength="80">
+                    </div>
+                    <div class="col-md-3">
+                      <label for="wf-category" class="ff-form-label">Category</label>
+                      <input type="text" id="wf-category" class="form-control ff-form-control" required maxlength="80">
+                    </div>
+                    <div class="col-12">
+                      <label for="wf-description" class="ff-form-label">Description</label>
+                      <textarea id="wf-description" class="form-control ff-form-control" rows="2" maxlength="1000"></textarea>
+                    </div>
+
+                    <div class="col-12"><hr class="my-1"></div>
+                    <div class="col-md-4">
+                      <label for="wf-sla-target" class="ff-form-label">Default SLA Target (Hours)</label>
+                      <input type="number" id="wf-sla-target" class="form-control ff-form-control" min="1" placeholder="48">
+                    </div>
+                    <div class="col-md-4">
+                      <label for="wf-sla-reminder" class="ff-form-label">Reminder Before Due (Hours)</label>
+                      <input type="number" id="wf-sla-reminder" class="form-control ff-form-control" min="1" placeholder="12">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" id="wf-sla-escalation">
+                        <label class="form-check-label small fw-semibold" for="wf-sla-escalation">Enable SLA Escalation Policy (Phase 9)</label>
+                      </div>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="../assets/js/config.js"></script>
+  <script src="../assets/js/auth.js"></script>
+  <script src="../assets/js/api.js"></script>
+  <script src="../assets/js/ui.js"></script>
+  <script src="../assets/js/form-renderer.js"></script>
+  <script src="../assets/js/shell.js"></script>
+  <script src="../assets/js/pages/workflow-builder.js"></script>
+</body>
+</html>

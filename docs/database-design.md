@@ -65,7 +65,8 @@ All database schema changes are managed exclusively through **Flyway** SQL migra
 
 - **Phase 2 (`V1__create_initial_schema.sql` — Implemented)**: `organizations`, `departments`, `users`, `roles`, `user_roles` + seed default roles
 - **Phase 3 (`V2__add_revoked_tokens.sql` — Implemented)**: `revoked_tokens` (`id`, `jti`, `user_id`, `expires_at`, `revoked_at`) for server-side JWT logout revocation
-- **Phase 5 (`V2__workflows_and_forms.sql`)**: `workflows`, `workflow_versions`, `workflow_steps`, `workflow_transitions`, `form_definitions`, `form_fields`
-- **Phase 6–8 (`V3__runtime_tasks_approvals.sql`)**: `workflow_instances`, `form_responses`, `tasks`, `approvals`
-- **Phase 9–10 (`V4__sla_notifications_audit.sql`)**: `sla_policies`, `sla_events`, `notifications`, `notification_preferences`, `audit_events`
-- **Phase 12 (`V5__ai_generations.sql`)**: `ai_workflow_generations`
+- **Phase 4 (`V3__phase4_org_dept_user_invitations.sql` — Implemented)**: Organization contact/industry/status, department description/manager/status, and `invitations`
+- **Phase 5 (`V4__phase5_workflows_and_forms.sql` — Implemented)**: `workflows`, `workflow_versions`, `workflow_steps`, `workflow_transitions`, `workflow_form_definitions`, `workflow_form_fields`, `workflow_templates`
+- **Phase 6–8 (`V5__runtime_tasks_approvals.sql`)**: `workflow_instances`, `form_responses`, `tasks`, `approvals`
+- **Phase 9–10 (`V6__sla_notifications_audit.sql`)**: `sla_policies`, `sla_events`, `notifications`, `notification_preferences`, `audit_events`
+- **Phase 12 (`V7__ai_generations.sql`)**: `ai_workflow_generations`

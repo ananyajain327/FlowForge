@@ -533,3 +533,105 @@
   width: 0%;
   transition: width 0.2s ease, background-color 0.2s ease;
 }
+
+/* ==========================================================================
+   Phase 5: Visual Workflow Builder & Dynamic Form Renderer
+   ========================================================================== */
+
+.ff-wf-flow-canvas {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1rem 0.5rem;
+}
+
+.ff-wf-step-card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--ff-bg-surface);
+  border: 1.5px solid var(--ff-border-strong);
+  border-radius: var(--ff-radius-md);
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: border-color var(--ff-transition), box-shadow var(--ff-transition), transform var(--ff-transition);
+}
+
+.ff-wf-step-card:hover {
+  border-color: var(--ff-primary);
+  box-shadow: var(--ff-shadow-sm);
+}
+
+.ff-wf-step-card.active {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.16);
+}
+
+.ff-wf-step-card--start {
+  border-color: #0d9488;
+  background-color: #f0fdfa;
+}
+
+.ff-wf-step-card--condition {
+  border-color: #0284c7;
+  background-color: #f0f9ff;
+}
+
+.ff-wf-step-card--end {
+  border-color: #0f172a;
+  background-color: #f8fafc;
+}
+
+.ff-wf-connector {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ff-text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.ff-wf-connector-line {
+  width: 2px;
+  height: 14px;
+  background-color: var(--ff-border-strong);
+}
+
+.ff-wf-branch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background-color: var(--ff-info-soft);
+  color: #075985;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.ff-builder-tabs .nav-link {
+  color: var(--ff-text-secondary);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.ff-builder-tabs .nav-link.active {
+  color: var(--ff-primary-text);
+  border-bottom: 2px solid var(--ff-primary);
+}
+
+.ff-form-field-item {
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius-sm);
+  padding: 0.75rem 0.9rem;
+  background-color: var(--ff-bg-surface);
+  cursor: pointer;
+  transition: border-color var(--ff-transition), background-color var(--ff-transition);
+}
+
+.ff-form-field-item.active {
+  border-color: var(--ff-primary);
+  background-color: #f0fdfa;
+}
+

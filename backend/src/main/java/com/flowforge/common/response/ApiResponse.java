@@ -26,6 +26,10 @@ public record ApiResponse<T>(
         return new ApiResponse<>(false, message, null, errorCode, null, Instant.now());
     }
 
+    public static <T> ApiResponse<T> error(String message, String errorCode, T data) {
+        return new ApiResponse<>(false, message, data, errorCode, null, Instant.now());
+    }
+
     public static <T> ApiResponse<T> validationError(String message, Map<String, String> fieldErrors) {
         return new ApiResponse<>(false, message, null, "VALIDATION_ERROR", fieldErrors, Instant.now());
     }
