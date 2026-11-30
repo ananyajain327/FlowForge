@@ -71,7 +71,7 @@ class FlowForgeApplicationTests {
         assertThat(userRepository.findByEmailIgnoreCase("admin@test-institute.edu"))
             .isPresent()
             .get()
-            .extracting(User::getFullName)
+            .extracting(saved -> saved.getFullName())
             .isEqualTo("Test Admin");
     }
 }

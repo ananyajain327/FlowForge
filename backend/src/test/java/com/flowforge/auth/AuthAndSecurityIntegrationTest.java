@@ -21,6 +21,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.lang.NonNull;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -83,8 +84,8 @@ class AuthAndSecurityIntegrationTest {
         );
 
         MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(payload)))
+                .contentType(jsonMediaType())
+                .content(toJson(payload)))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
@@ -98,7 +99,7 @@ class AuthAndSecurityIntegrationTest {
         assertThat(saved.getPasswordHash()).isNotEqualTo("StrongPass123");
         assertThat(saved.getPasswordHash()).startsWith("$2");
         assertThat(passwordEncoder.matches("StrongPass123", saved.getPasswordHash())).isTrue();
-        assertThat(saved.getRoles()).extracting(Role::getName).containsExactly(RoleName.REQUESTER);
+        assertThat(saved.getRoles()).extracting(role -> role.getName()).containsExactly(RoleName.REQUESTER);
 
         String token = objectMapper.readTree(result.getResponse().getContentAsString())
             .path("data").path("accessToken").asText();
@@ -120,8 +121,8 @@ class AuthAndSecurityIntegrationTest {
         );
 
         mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(payload)))
+                .contentType(jsonMediaType())
+                .content(toJson(payload)))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.errorCode").value("CONFLICT"));
@@ -138,8 +139,8 @@ class AuthAndSecurityIntegrationTest {
         );
 
         mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(weakPayload)))
+                .contentType(jsonMediaType())
+                .content(toJson(weakPayload)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.fieldErrors.password").exists());
@@ -153,8 +154,8 @@ class AuthAndSecurityIntegrationTest {
         );
 
         mockMvc.perform(post("/api/v1/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(mismatchPayload)))
+                .contentType(jsonMediaType())
+                .content(toJson(mismatchPayload)))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.errorCode").value("BAD_REQUEST"));
     }
@@ -164,8 +165,8 @@ class AuthAndSecurityIntegrationTest {
         createUserWithRole("login@example.com", "StrongPass123", RoleName.REQUESTER);
 
         mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of(
+                .contentType(jsonMediaType())
+                .content(toJson(Map.of(
                     "email", "LOGIN@example.com",
                     "password", "StrongPass123"
                 ))))
@@ -176,8 +177,8 @@ class AuthAndSecurityIntegrationTest {
             .andExpect(jsonPath("$.data.user.email").value("login@example.com"));
 
         mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of(
+                .contentType(jsonMediaType())
+                .content(toJson(Map.of(
                     "email", "login@example.com",
                     "password", "WrongPass999"
                 ))))
@@ -286,7 +287,7 @@ class AuthAndSecurityIntegrationTest {
 
         mockMvc.perform(put("/api/v1/users/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                .contentType(MediaType.APPLICATION_JSON)
+                .contentType(jsonMediaType())
                 .content(maliciousBody))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.fullName").value("Updated Profile Name"))
@@ -315,8 +316,8 @@ class AuthAndSecurityIntegrationTest {
 
     private String loginAndGetToken(String email, String password) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(Map.of(
+                .contentType(jsonMediaType())
+                .content(toJson(Map.of(
                     "email", email,
                     "password", password
                 ))))
@@ -325,5 +326,15 @@ class AuthAndSecurityIntegrationTest {
 
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
         return root.path("data").path("accessToken").asText();
+    }
+
+    @SuppressWarnings("null")
+    private static @NonNull MediaType jsonMediaType() {
+        return MediaType.APPLICATION_JSON;
+    }
+
+    @SuppressWarnings("null")
+    private @NonNull String toJson(Object value) throws Exception {
+        return objectMapper.writeValueAsString(value);
     }
 }
