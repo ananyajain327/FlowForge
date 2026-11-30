@@ -1,0 +1,14 @@
+eclipse.preferences.version=1
+# Enable annotation-based null analysis so @NonNull / @Nullable are understood
+# and @SuppressWarnings("null") is a valid suppression token (clears Java(1102))
+org.eclipse.jdt.core.compiler.annotation.nullanalysis=enabled
+org.eclipse.jdt.core.compiler.annotation.nonnull=org.springframework.lang.NonNull
+org.eclipse.jdt.core.compiler.annotation.nullable=org.springframework.lang.Nullable
+org.eclipse.jdt.core.compiler.annotation.nonnullbydefault=org.springframework.lang.NonNullApi
+org.eclipse.jdt.core.compiler.annotation.inheritNullAnnotations=enabled
+# Report null-analysis problems as warnings rather than errors to match IDE config
+org.eclipse.jdt.core.compiler.problem.nullAnnotationInferenceConflict=warning
+org.eclipse.jdt.core.compiler.problem.nullUncheckedConversion=warning
+org.eclipse.jdt.core.compiler.problem.potentialNullReference=warning
+org.eclipse.jdt.core.compiler.problem.nullReference=warning
+org.eclipse.jdt.core.compiler.problem.redundantNullCheck=ignore
