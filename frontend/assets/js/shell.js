@@ -1,6 +1,6 @@
 /**
- * FlowForge Application Shell (Phase 1)
- * Renders the shared dark navy sidebar, responsive top navbar, notification bell, and profile menu.
+ * FlowForge Application Shell (Phase 3)
+ * Renders the shared dark navy sidebar, responsive top navbar, notification bell, and authenticated user menu.
  */
 window.FlowShell = (() => {
   const NAV_GROUPS = [
@@ -8,7 +8,7 @@ window.FlowShell = (() => {
       label: "Workspace",
       items: [
         { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "grid" },
-        { id: "components", label: "UI Design System", href: "components.html", icon: "layers", pill: "Phase 1" }
+        { id: "components", label: "UI Design System", href: "components.html", icon: "layers", pill: "UI Kit" }
       ]
     },
     {
@@ -16,7 +16,7 @@ window.FlowShell = (() => {
       items: [
         { id: "workflows", label: "Workflows", href: "module-preview.html?module=workflows", icon: "git-branch" },
         { id: "requests", label: "My Requests", href: "module-preview.html?module=requests", icon: "file-text" },
-        { id: "tasks", label: "Task Inbox", href: "module-preview.html?module=tasks", icon: "check-square", pill: "3" },
+        { id: "tasks", label: "Task Inbox", href: "module-preview.html?module=tasks", icon: "check-square" },
         { id: "sla", label: "SLA Monitor", href: "module-preview.html?module=sla", icon: "clock" }
       ]
     },
@@ -45,13 +45,6 @@ window.FlowShell = (() => {
       detail: "IT Equipment Request is within 2h of target SLA.",
       time: "1h ago",
       unread: true
-    },
-    {
-      id: "n3",
-      title: "Sample: Workflow Published",
-      detail: "College Event Permission v2 marked active.",
-      time: "Yesterday",
-      unread: false
     }
   ];
 
@@ -72,20 +65,43 @@ window.FlowShell = (() => {
     return `<svg class="ff-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
   }
 
-  function getPreviewRole() {
-    return sessionStorage.getItem("ff_preview_role") || "ADMIN";
+  function getInitials(fullName) {
+    if (!fullName) return "FF";
+    const parts = fullName.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
   }
 
-  function setPreviewRole(role) {
-    sessionStorage.setItem("ff_preview_role", role);
-    document.querySelectorAll("[data-ff-role-label]").forEach((el) => {
-      el.textContent = role;
+  function applyUserToTopbar(user) {
+    const displayName = user?.fullName || "Guest Visitor";
+    const displayEmail = user?.email || "Not signed in";
+    const displayOrg = user?.organizationName || "UI Preview";
+    const primaryRole = user?.roles?.length ? user.roles.join(", ") : "GUEST";
+    const initials = getInitials(displayName);
+
+    document.querySelectorAll("[data-ff-user-name]").forEach((el) => {
+      el.textContent = displayName;
     });
-    window.dispatchEvent(new CustomEvent("ff:roleChanged", { detail: { role } }));
-    window.FlowUI.toast(`Preview role switched to ${role} (UI simulation only).`, "info", "Role Preview");
+    document.querySelectorAll("[data-ff-user-email]").forEach((el) => {
+      el.textContent = displayEmail;
+    });
+    document.querySelectorAll("[data-ff-user-org]").forEach((el) => {
+      el.textContent = displayOrg;
+    });
+    document.querySelectorAll("[data-ff-role-label]").forEach((el) => {
+      el.textContent = primaryRole;
+    });
+    document.querySelectorAll("[data-ff-user-initials]").forEach((el) => {
+      el.textContent = initials;
+    });
   }
 
-  function init({ activeId, pageTitle, onSearch = null }) {
+  function init({ activeId, pageTitle, onSearch = null, requireAuth = true }) {
+    if (requireAuth && window.FlowAuth && !window.FlowAuth.requireAuth("login.html")) {
+      return;
+    }
+
+    const user = window.FlowAuth?.getUser() || null;
     const sidebarHost = document.getElementById("ff-shell-sidebar");
     const topbarHost = document.getElementById("ff-shell-topbar");
     const { escapeHtml } = window.FlowUI;
@@ -125,8 +141,8 @@ window.FlowShell = (() => {
           <nav class="ff-sidebar-nav">${navHtml}</nav>
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
-              <div class="fw-semibold text-white">UI Shell v0.1</div>
-              <div>Phase 1 • Static Preview</div>
+              <div class="fw-semibold text-white" data-ff-user-org></div>
+              <div>Phase 3 • JWT Auth Active</div>
             </div>
           </div>
         </aside>
@@ -135,7 +151,6 @@ window.FlowShell = (() => {
     }
 
     if (topbarHost) {
-      const role = getPreviewRole();
       topbarHost.innerHTML = `
         <header class="ff-topbar">
           <div class="ff-topbar-left">
@@ -158,7 +173,7 @@ window.FlowShell = (() => {
               <input type="search" class="form-control" id="ff-topbar-search-input" placeholder="Search requests, tasks..." aria-label="Search">
             </div>
 
-            <span class="ff-badge ff-badge-teal ff-role-badge-topbar" data-ff-role-label>${escapeHtml(role)}</span>
+            <span class="ff-badge ff-badge-teal ff-role-badge-topbar" data-ff-role-label></span>
 
             <div class="dropdown">
               <button class="ff-icon-btn" type="button" id="ff-notif-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
@@ -182,25 +197,27 @@ window.FlowShell = (() => {
 
             <div class="dropdown">
               <button class="btn btn-light border d-flex align-items-center gap-2 py-1 px-2" type="button" id="ff-profile-btn" data-bs-toggle="dropdown" aria-expanded="false">
-                <span class="ff-avatar">AJ</span>
+                <span class="ff-avatar" data-ff-user-initials></span>
                 <span class="d-none d-md-inline text-start lh-sm">
-                  <span class="d-block fw-semibold small text-dark">Ananya Jain</span>
-                  <span class="d-block text-muted" style="font-size: 0.7rem;" data-ff-role-label>${escapeHtml(role)}</span>
+                  <span class="d-block fw-semibold small text-dark" data-ff-user-name></span>
+                  <span class="d-block text-muted" style="font-size: 0.7rem;" data-ff-role-label></span>
                 </span>
               </button>
               <ul class="dropdown-menu dropdown-menu-end ff-dropdown-menu" aria-labelledby="ff-profile-btn">
                 <li class="px-2 py-1 border-bottom mb-1">
-                  <div class="fw-bold small">Ananya Jain</div>
-                  <div class="text-muted" style="font-size: 0.75rem;">ananya@flowforge.demo (Sample)</div>
+                  <div class="fw-bold small" data-ff-user-name></div>
+                  <div class="text-muted" style="font-size: 0.75rem;" data-ff-user-email></div>
+                  <div class="text-secondary mt-1" style="font-size: 0.72rem;">Org: <span data-ff-user-org></span></div>
                 </li>
-                <li><h6 class="dropdown-header">Switch Preview Role</h6></li>
-                <li><button type="button" class="dropdown-item small ff-role-switch" data-role="ADMIN">Admin View</button></li>
-                <li><button type="button" class="dropdown-item small ff-role-switch" data-role="MANAGER">Manager View</button></li>
-                <li><button type="button" class="dropdown-item small ff-role-switch" data-role="APPROVER">Approver View</button></li>
-                <li><button type="button" class="dropdown-item small ff-role-switch" data-role="REQUESTER">Requester View</button></li>
-                <li><hr class="dropdown-divider"></li>
-                <li><a class="dropdown-item small" href="module-preview.html?module=settings">User Settings (Phase 4+)</a></li>
-                <li><a class="dropdown-item small text-danger" href="login.html">Exit Preview / Sign Out</a></li>
+                ${
+                  user
+                    ? `<li><button type="button" class="dropdown-item small" id="ff-edit-profile-btn">Edit Profile Name</button></li>
+                       <li><a class="dropdown-item small" href="module-preview.html?module=settings">User Settings (Phase 4+)</a></li>
+                       <li><hr class="dropdown-divider"></li>
+                       <li><button type="button" class="dropdown-item small text-danger" id="ff-logout-btn">Sign Out</button></li>`
+                    : `<li><a class="dropdown-item small fw-semibold" href="login.html">Sign In</a></li>
+                       <li><a class="dropdown-item small" href="register.html">Create Account</a></li>`
+                }
               </ul>
             </div>
           </div>
@@ -208,8 +225,60 @@ window.FlowShell = (() => {
       `;
     }
 
+    applyUserToTopbar(user);
     bindShellEvents(onSearch);
     renderNotifications();
+    refreshAuthenticatedProfile();
+  }
+
+  async function refreshAuthenticatedProfile() {
+    if (!window.FlowAuth?.isAuthenticated() || !window.FlowApi?.getCurrentUser) {
+      return;
+    }
+    try {
+      const res = await window.FlowApi.getCurrentUser();
+      if (res?.data) {
+        window.FlowAuth.setUser(res.data);
+        applyUserToTopbar(res.data);
+      }
+    } catch {
+      // 401 is handled centrally in FlowApi; ignore transient offline errors here
+    }
+  }
+
+  function openProfileEditModal() {
+    const currentUser = window.FlowAuth?.getUser();
+    const { escapeHtml } = window.FlowUI;
+    window.FlowUI.openModal({
+      title: "Update Profile",
+      bodyHtml: `
+        <form id="ff-edit-profile-form">
+          <div class="mb-3">
+            <label for="ff-profile-fullname" class="ff-form-label">Full Name</label>
+            <input type="text" id="ff-profile-fullname" class="form-control ff-form-control" value="${escapeHtml(currentUser?.fullName || "")}" minlength="2" maxlength="150" required>
+          </div>
+          <p class="small text-muted mb-0">Email, organization, and assigned roles are managed securely on the server.</p>
+        </form>
+      `,
+      confirmLabel: "Save Name",
+      onConfirm: async (modal) => {
+        const input = document.getElementById("ff-profile-fullname");
+        const fullName = input?.value.trim() || "";
+        if (fullName.length < 2) {
+          window.FlowUI.toast("Full name must be at least 2 characters.", "warning");
+          return;
+        }
+        try {
+          const res = await window.FlowApi.updateCurrentUser({ fullName });
+          window.FlowAuth.setUser(res.data);
+          applyUserToTopbar(res.data);
+          modal.hide();
+          window.FlowUI.toast("Profile updated.", "success");
+        } catch (err) {
+          window.FlowUI.toast(err.message || "Could not update profile.", "danger");
+        }
+      }
+    });
   }
 
   function bindShellEvents(onSearch) {
@@ -229,8 +298,9 @@ window.FlowShell = (() => {
     closeBtn?.addEventListener("click", () => document.body.classList.remove("ff-mobile-sidebar-open"));
     backdrop?.addEventListener("click", () => document.body.classList.remove("ff-mobile-sidebar-open"));
 
-    document.querySelectorAll(".ff-role-switch").forEach((btn) => {
-      btn.addEventListener("click", () => setPreviewRole(btn.dataset.role));
+    document.getElementById("ff-edit-profile-btn")?.addEventListener("click", openProfileEditModal);
+    document.getElementById("ff-logout-btn")?.addEventListener("click", () => {
+      window.FlowAuth.logout("login.html");
     });
 
     document.getElementById("ff-mark-all-read")?.addEventListener("click", (e) => {
@@ -292,5 +362,5 @@ window.FlowShell = (() => {
     });
   }
 
-  return { init, getPreviewRole };
+  return { init };
 })();

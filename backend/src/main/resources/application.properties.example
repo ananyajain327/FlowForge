@@ -14,4 +14,9 @@ spring.flyway.enabled=true
 spring.flyway.locations=classpath:db/migration
 
 flowforge.cors.allowed-origins=http://localhost:5500,http://127.0.0.1:5500
+flowforge.openapi.enabled=true
 springdoc.swagger-ui.path=/swagger-ui.html
+
+# Provide a strong random secret (at least 32 characters) via JWT_SECRET env var
+flowforge.jwt.secret=REPLACE_WITH_32_PLUS_CHAR_RANDOM_JWT_SECRET
+flowforge.jwt.expiration-ms=86400000

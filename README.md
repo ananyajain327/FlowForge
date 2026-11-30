@@ -45,6 +45,7 @@ Backend (Java 21 + Spring Boot 3.x)
 
 For full details, see:
 - [Architecture Guide](docs/architecture.md)
+- [Authentication & RBAC Guide](docs/authentication.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -92,7 +93,7 @@ FlowForge/
 - [x] **Phase 0**: Repository initialization, architecture, database plan, API conventions & docs
 - [x] **Phase 1**: UI design system & frontend shell
 - [x] **Phase 2**: Spring Boot foundation & MySQL + Flyway setup (`V1` schema, `/api/v1/health`, Swagger)
-- [ ] **Phase 3**: Authentication & RBAC
+- [x] **Phase 3**: Authentication & RBAC (Spring Security, BCrypt, stateless JWT + revocation, `/api/v1/auth/*`, `/api/v1/users/me`)
 - [ ] **Phase 4**: Organization, department & user management
 - [ ] **Phase 5**: Workflow creation, configuration & SVG visualizer
 - [ ] **Phase 6**: Workflow execution engine
@@ -140,6 +141,7 @@ $env:DB_PORT = "3306"
 $env:DB_NAME = "flowforge_db"
 $env:DB_USERNAME = "flowforge_user"
 $env:DB_PASSWORD = "your_strong_local_password"
+$env:JWT_SECRET = "replace_with_your_own_random_32_plus_char_secret"
 ```
 
 ### 3. Run Tests & Start the Backend

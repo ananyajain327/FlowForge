@@ -4,7 +4,8 @@
 document.addEventListener("DOMContentLoaded", () => {
   window.FlowShell.init({
     activeId: "components",
-    pageTitle: "UI Design System & Components"
+    pageTitle: "UI Design System & Components",
+    requireAuth: false
   });
 
   document.querySelectorAll("[data-toast-type]").forEach((btn) => {

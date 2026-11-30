@@ -1,0 +1,55 @@
+package com.flowforge.auth;
+
+import com.flowforge.auth.dto.AuthResponse;
+import com.flowforge.auth.dto.LoginRequest;
+import com.flowforge.auth.dto.RegisterRequest;
+import com.flowforge.common.constants.AppConstants;
+import com.flowforge.common.response.ApiResponse;
+import com.flowforge.security.CustomUserDetails;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping(AppConstants.API_V1_PREFIX + "/auth")
+@RequiredArgsConstructor
+@Tag(name = "Authentication", description = "User registration, login, and JWT session revocation")
+public class AuthController {
+
+    private final AuthenticationService authenticationService;
+
+    @PostMapping("/register")
+    @Operation(summary = "Register a new user account and organization workspace (assigns REQUESTER role)")
+    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        AuthResponse response = authenticationService.register(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.ok("Account registered successfully", response));
+    }
+
+    @PostMapping("/login")
+    @Operation(summary = "Authenticate with email and password to receive a JWT access token")
+    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
+        AuthResponse response = authenticationService.login(request);
+        return ResponseEntity.ok(ApiResponse.ok("Login successful", response));
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Revoke the current JWT access token on the server")
+    public ResponseEntity<ApiResponse<Void>> logout(
+        @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorizationHeader,
+        @AuthenticationPrincipal CustomUserDetails principal
+    ) {
+        authenticationService.logout(authorizationHeader, principal);
+        return ResponseEntity.ok(ApiResponse.ok("Logged out and token revoked successfully", null));
+    }
+}

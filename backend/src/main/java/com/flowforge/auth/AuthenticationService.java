@@ -1,0 +1,167 @@
+package com.flowforge.auth;
+
+import com.flowforge.auth.dto.AuthResponse;
+import com.flowforge.auth.dto.LoginRequest;
+import com.flowforge.auth.dto.RegisterRequest;
+import com.flowforge.common.exception.BadRequestException;
+import com.flowforge.common.exception.ConflictException;
+import com.flowforge.common.exception.InvalidCredentialsException;
+import com.flowforge.organization.Organization;
+import com.flowforge.organization.OrganizationRepository;
+import com.flowforge.organization.OrganizationStatus;
+import com.flowforge.security.CustomUserDetails;
+import com.flowforge.security.JwtService;
+import com.flowforge.user.Role;
+import com.flowforge.user.RoleName;
+import com.flowforge.user.RoleRepository;
+import com.flowforge.user.User;
+import com.flowforge.user.UserProfileService;
+import com.flowforge.user.UserRepository;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Locale;
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AuthenticationService {
+
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final OrganizationRepository organizationRepository;
+    private final RevokedTokenRepository revokedTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        if (!request.password().equals(request.confirmPassword())) {
+            throw new BadRequestException("Password and confirm password do not match");
+        }
+
+        String normalizedEmail = normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email address already exists");
+        }
+
+        Organization organization = new Organization();
+        organization.setName(request.organizationName().trim());
+        organization.setSlug(generateUniqueSlug(request.organizationName()));
+        organization.setStatus(OrganizationStatus.ACTIVE);
+        Organization savedOrg = organizationRepository.save(organization);
+
+        // Self-registration always assigns REQUESTER on the server; never allow self-assigned ADMIN.
+        Role defaultRole = roleRepository.findByName(RoleName.REQUESTER)
+            .orElseThrow(() -> new IllegalStateException("Default REQUESTER role not seeded"));
+
+        User user = new User();
+        user.setOrganization(savedOrg);
+        user.setFullName(request.fullName().trim());
+        user.setEmail(normalizedEmail);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setActive(true);
+        user.getRoles().add(defaultRole);
+
+        User savedUser = userRepository.save(user);
+        log.info("Registered new user id={} in organization id={} with role={}",
+            savedUser.getId(), savedOrg.getId(), RoleName.REQUESTER);
+
+        CustomUserDetails principal = new CustomUserDetails(savedUser);
+        return buildAuthResponse(principal, savedUser);
+    }
+
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = normalizeEmail(request.email());
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(normalizedEmail, request.password())
+            );
+        } catch (AuthenticationException ex) {
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
+        User user = userRepository.findByIdWithDetails(principal.getId())
+            .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        log.info("User authenticated id={} orgId={}", principal.getId(), principal.getOrganizationId());
+        return buildAuthResponse(principal, user);
+    }
+
+    @Transactional
+    public void logout(String authorizationHeader, CustomUserDetails principal) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith(BEARER_PREFIX)) {
+            return;
+        }
+        String token = authorizationHeader.substring(BEARER_PREFIX.length()).trim();
+        if (token.isEmpty()) {
+            return;
+        }
+        try {
+            Claims claims = jwtService.parseAndValidate(token);
+            String jti = claims.getId();
+            if (jti != null && !revokedTokenRepository.existsByJti(jti)) {
+                RevokedToken revoked = new RevokedToken();
+                revoked.setJti(jti);
+                revoked.setUserId(principal.getId());
+                revoked.setExpiresAt(claims.getExpiration().toInstant());
+                revokedTokenRepository.save(revoked);
+                log.info("Revoked JWT jti={} for userId={}", jti, principal.getId());
+            }
+        } catch (JwtException ex) {
+            log.debug("Ignoring invalid token during logout: {}", ex.getMessage());
+        }
+    }
+
+    private AuthResponse buildAuthResponse(CustomUserDetails principal, User user) {
+        String token = jwtService.generateToken(principal);
+        long expiresInMs = jwtService.getExpirationMs();
+        Instant expiresAt = Instant.now().plusMillis(expiresInMs);
+        return new AuthResponse(
+            token,
+            "Bearer",
+            expiresInMs,
+            expiresAt,
+            UserProfileService.toResponse(user)
+        );
+    }
+
+    private String normalizeEmail(String rawEmail) {
+        return rawEmail.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String generateUniqueSlug(String organizationName) {
+        String base = organizationName.trim()
+            .toLowerCase(Locale.ROOT)
+            .replaceAll("[^a-z0-9]+", "-")
+            .replaceAll("^-+|-+$", "");
+        if (base.isEmpty()) {
+            base = "org";
+        }
+        if (base.length() > 80) {
+            base = base.substring(0, 80);
+        }
+        if (!organizationRepository.existsBySlugIgnoreCase(base)) {
+            return base;
+        }
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        return base + "-" + suffix;
+    }
+}

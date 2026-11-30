@@ -64,6 +64,7 @@ All database schema changes are managed exclusively through **Flyway** SQL migra
 ## 4. Migration Rollout
 
 - **Phase 2 (`V1__create_initial_schema.sql` — Implemented)**: `organizations`, `departments`, `users`, `roles`, `user_roles` + seed default roles
+- **Phase 3 (`V2__add_revoked_tokens.sql` — Implemented)**: `revoked_tokens` (`id`, `jti`, `user_id`, `expires_at`, `revoked_at`) for server-side JWT logout revocation
 - **Phase 5 (`V2__workflows_and_forms.sql`)**: `workflows`, `workflow_versions`, `workflow_steps`, `workflow_transitions`, `form_definitions`, `form_fields`
 - **Phase 6–8 (`V3__runtime_tasks_approvals.sql`)**: `workflow_instances`, `form_responses`, `tasks`, `approvals`
 - **Phase 9–10 (`V4__sla_notifications_audit.sql`)**: `sla_policies`, `sla_events`, `notifications`, `notification_preferences`, `audit_events`
