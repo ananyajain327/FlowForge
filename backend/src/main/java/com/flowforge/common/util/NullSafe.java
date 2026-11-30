@@ -13,7 +13,7 @@ public final class NullSafe {
     }
 
     @SuppressWarnings("null")
-    public static <T> @NonNull T nonNull(T value) {
+    public static @NonNull <T> T nonNull(T value) {
         return Objects.requireNonNull(value, "Expected non-null value");
     }
 }
