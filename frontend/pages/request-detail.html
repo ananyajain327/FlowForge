@@ -27,6 +27,7 @@
           </div>
           <div class="d-flex flex-wrap gap-2 align-items-center">
             <span id="ff-inst-status-badge"></span>
+            <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-req-resubmit-btn">Resubmit Request</button>
             <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-req-submit-btn">Submit Draft</button>
             <button type="button" class="ff-btn ff-btn-outline text-danger d-none" id="ff-inst-cancel-btn">Cancel Request</button>
           </div>
@@ -96,7 +97,7 @@
           </div>
         </div>
 
-        <div class="row g-3">
+        <div class="row g-3 mb-4">
           <!-- Associated Tasks -->
           <div class="col-lg-6">
             <div class="ff-card h-100">
@@ -125,6 +126,32 @@
                     <button type="submit" class="ff-btn ff-btn-primary">Post</button>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Approval History & Revisions (Phase 8) -->
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Approval Decision History</h3>
+                <span class="small text-muted" id="ff-req-app-count">0 decisions</span>
+              </div>
+              <div class="ff-card-body" id="ff-req-app-history-host">
+                <div class="small text-muted">No approval decisions recorded yet.</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="ff-card h-100">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Submission Revisions</h3>
+                <span class="small text-muted" id="ff-req-rev-count">0 revisions</span>
+              </div>
+              <div class="ff-card-body" id="ff-req-revisions-host">
+                <div class="small text-muted">No revisions recorded yet.</div>
               </div>
             </div>
           </div>

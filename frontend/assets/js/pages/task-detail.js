@@ -153,8 +153,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showAlert("");
     try {
-      const res = await window.FlowApi.getTask(taskId);
+      const [res, appRes] = await Promise.all([
+        window.FlowApi.getTask(taskId),
+        window.FlowApi.getTaskApprovalDetails(taskId).catch(() => null)
+      ]);
       const t = res.data;
+      const app = appRes?.data || null;
+
+      const hintEl = document.getElementById("ff-td-action-hint");
+      if (hintEl && app) {
+        hintEl.innerHTML = `Policy: <strong>${escapeHtml(app.policy)}</strong> (${app.approvedCount}/${app.requiredApprovals} approved) • Status: ${statusBadge(app.policyStatus)}`;
+      }
 
       document.getElementById("ff-td-title").textContent = `${t.taskNumber} — ${t.title}`;
       document.getElementById("ff-td-subtitle").textContent = t.description || `${t.workflowName} • ${t.stepName}`;
@@ -234,6 +243,225 @@ document.addEventListener("DOMContentLoaded", () => {
       reassignBtn?.classList.toggle("d-none", !(isOpen && isPrivileged));
       if (reassignBtn) {
         reassignBtn.onclick = () => openReassignModal(t);
+      }
+
+      // Phase 8 Approval Decision Actions
+      const canAct = Boolean(app?.canAct);
+      const approveBtn = document.getElementById("ff-td-approve-btn");
+      const rejectBtn = document.getElementById("ff-td-reject-btn");
+      const sendbackBtn = document.getElementById("ff-td-sendback-btn");
+      const reqinfoBtn = document.getElementById("ff-td-reqinfo-btn");
+      const delegateBtn = document.getElementById("ff-td-delegate-btn");
+
+      approveBtn?.classList.toggle("d-none", !canAct);
+      rejectBtn?.classList.toggle("d-none", !canAct);
+      sendbackBtn?.classList.toggle("d-none", !canAct);
+      reqinfoBtn?.classList.toggle("d-none", !canAct);
+      delegateBtn?.classList.toggle("d-none", !(canAct && app?.allowDelegation));
+
+      if (approveBtn) {
+        approveBtn.onclick = () => {
+          window.FlowUI.openModal({
+            title: `Approve ${t.taskNumber}`,
+            bodyHtml: `
+              <div class="mb-3">
+                <label for="ff-app-comments" class="ff-form-label">Approval Comments (Optional)</label>
+                <textarea id="ff-app-comments" class="form-control ff-form-control" rows="3" maxlength="2000" placeholder="Reviewed and approved."></textarea>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="ff-app-internal">
+                <label class="form-check-label small" for="ff-app-internal">Internal-only comment (hidden from requester)</label>
+              </div>
+            `,
+            confirmLabel: "Confirm Approve",
+            onConfirm: async (modal) => {
+              try {
+                await window.FlowApi.approveTask(t.id, {
+                  comments: document.getElementById("ff-app-comments").value.trim() || null,
+                  internalOnly: Boolean(document.getElementById("ff-app-internal").checked)
+                });
+                modal.hide();
+                window.FlowUI.toast("Task approved.", "success");
+                await loadTask();
+              } catch (err) {
+                window.FlowUI.toast(err.message || "Failed to approve task.", "danger");
+              }
+            }
+          });
+        };
+      }
+
+      if (rejectBtn) {
+        rejectBtn.onclick = () => {
+          window.FlowUI.openModal({
+            title: `Reject ${t.taskNumber}`,
+            bodyHtml: `
+              <div class="mb-3">
+                <label for="ff-rej-reason" class="ff-form-label">Rejection Reason <span class="text-danger">*</span></label>
+                <textarea id="ff-rej-reason" class="form-control ff-form-control" rows="2" maxlength="1000" required placeholder="Explain why this request is rejected"></textarea>
+              </div>
+              <div class="mb-0">
+                <label for="ff-rej-comments" class="ff-form-label">Additional Comments (Optional)</label>
+                <textarea id="ff-rej-comments" class="form-control ff-form-control" rows="2" maxlength="2000"></textarea>
+              </div>
+            `,
+            confirmLabel: "Confirm Reject",
+            confirmClass: "ff-btn-danger",
+            onConfirm: async (modal) => {
+              const reason = document.getElementById("ff-rej-reason").value.trim();
+              if (!reason) {
+                window.FlowUI.toast("Rejection reason is required.", "warning");
+                return;
+              }
+              try {
+                await window.FlowApi.rejectTask(t.id, {
+                  reason,
+                  comments: document.getElementById("ff-rej-comments").value.trim() || null,
+                  internalOnly: false
+                });
+                modal.hide();
+                window.FlowUI.toast("Task rejected.", "success");
+                await loadTask();
+              } catch (err) {
+                window.FlowUI.toast(err.message || "Failed to reject task.", "danger");
+              }
+            }
+          });
+        };
+      }
+
+      if (sendbackBtn) {
+        sendbackBtn.onclick = () => {
+          window.FlowUI.openModal({
+            title: `Send Back ${t.taskNumber}`,
+            bodyHtml: `
+              <div class="mb-3">
+                <label for="ff-sb-reason" class="ff-form-label">Correction Reason <span class="text-danger">*</span></label>
+                <textarea id="ff-sb-reason" class="form-control ff-form-control" rows="2" maxlength="1000" required placeholder="e.g. Please attach vendor quotation"></textarea>
+              </div>
+              <div class="mb-0">
+                <label for="ff-sb-comments" class="ff-form-label">Comments (Optional)</label>
+                <textarea id="ff-sb-comments" class="form-control ff-form-control" rows="2" maxlength="2000"></textarea>
+              </div>
+            `,
+            confirmLabel: "Send Back to Requester",
+            onConfirm: async (modal) => {
+              const reason = document.getElementById("ff-sb-reason").value.trim();
+              if (!reason) {
+                window.FlowUI.toast("Reason is required.", "warning");
+                return;
+              }
+              try {
+                await window.FlowApi.sendBackTask(t.id, {
+                  reason,
+                  comments: document.getElementById("ff-sb-comments").value.trim() || null
+                });
+                modal.hide();
+                window.FlowUI.toast("Sent back to requester.", "success");
+                await loadTask();
+              } catch (err) {
+                window.FlowUI.toast(err.message || "Failed to send back.", "danger");
+              }
+            }
+          });
+        };
+      }
+
+      if (reqinfoBtn) {
+        reqinfoBtn.onclick = () => {
+          window.FlowUI.openModal({
+            title: `Request Information — ${t.taskNumber}`,
+            bodyHtml: `
+              <div class="mb-3">
+                <label for="ff-ri-reason" class="ff-form-label">Information Needed <span class="text-danger">*</span></label>
+                <textarea id="ff-ri-reason" class="form-control ff-form-control" rows="2" maxlength="1000" required placeholder="Specify what details the requester must provide"></textarea>
+              </div>
+            `,
+            confirmLabel: "Request Information",
+            onConfirm: async (modal) => {
+              const reason = document.getElementById("ff-ri-reason").value.trim();
+              if (!reason) {
+                window.FlowUI.toast("Reason is required.", "warning");
+                return;
+              }
+              try {
+                await window.FlowApi.requestTaskInformation(t.id, { reason, comments: null });
+                modal.hide();
+                window.FlowUI.toast("Information requested from requester.", "success");
+                await loadTask();
+              } catch (err) {
+                window.FlowUI.toast(err.message || "Failed to request information.", "danger");
+              }
+            }
+          });
+        };
+      }
+
+      if (delegateBtn) {
+        delegateBtn.onclick = async () => {
+          try {
+            const usersRes = await window.FlowApi.listUsers({ active: true, page: 0, size: 50 });
+            const users = (usersRes.data?.items || []).filter((u) => !currentUser || u.id !== currentUser.id);
+            const options = users
+              .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)} (${escapeHtml(u.email)})</option>`)
+              .join("");
+
+            window.FlowUI.openModal({
+              title: `Delegate ${t.taskNumber}`,
+              bodyHtml: `
+                <div class="mb-3">
+                  <label for="ff-del-user" class="ff-form-label">Delegate To</label>
+                  <select id="ff-del-user" class="form-select ff-form-select">${options}</select>
+                </div>
+                <div class="mb-0">
+                  <label for="ff-del-reason" class="ff-form-label">Reason (Optional)</label>
+                  <input type="text" id="ff-del-reason" class="form-control ff-form-control" maxlength="1000">
+                </div>
+              `,
+              confirmLabel: "Delegate Task",
+              onConfirm: async (modal) => {
+                const targetUserId = document.getElementById("ff-del-user").value;
+                const reason = document.getElementById("ff-del-reason").value.trim() || null;
+                try {
+                  await window.FlowApi.delegateTask(t.id, { targetUserId, reason });
+                  modal.hide();
+                  window.FlowUI.toast("Task delegated.", "success");
+                  await loadTask();
+                } catch (err) {
+                  window.FlowUI.toast(err.message || "Failed to delegate task.", "danger");
+                }
+              }
+            });
+          } catch (err) {
+            window.FlowUI.toast(err.message || "Could not load users.", "danger");
+          }
+        };
+      }
+
+      // Render decisions & delegations
+      const decHost = document.getElementById("ff-td-decisions-host");
+      const decCount = document.getElementById("ff-td-decision-count");
+      const decisions = app?.decisions || [];
+      if (decCount) decCount.textContent = `${decisions.length} decision${decisions.length === 1 ? "" : "s"}`;
+      if (decHost) {
+        if (decisions.length === 0) {
+          decHost.innerHTML = `<div class="small text-muted">No approval decisions recorded yet.</div>`;
+        } else {
+          decHost.innerHTML = decisions
+            .map(
+              (d) => `
+            <div class="p-2 mb-2 border rounded bg-light">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">${escapeHtml(d.approverName)} — ${statusBadge(d.decision)}</span>
+                <span class="text-muted" style="font-size: 0.74rem;">${escapeHtml(formatDate(d.decidedAt))}</span>
+              </div>
+              ${d.reason ? `<div class="small text-danger mt-1">Reason: ${escapeHtml(d.reason)}</div>` : ""}
+              ${d.comments ? `<div class="small text-secondary mt-1">${escapeHtml(d.comments)}</div>` : ""}
+            </div>
+          `
+            )
+            .join("");
+        }
       }
 
       const reqLink = document.getElementById("ff-td-req-link");

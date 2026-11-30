@@ -6,5 +6,7 @@ package com.flowforge.workflow;
  */
 public enum ApprovalPolicy {
     ANY_ONE,
-    ALL_APPROVERS
+    ALL_APPROVERS,
+    SEQUENTIAL,
+    PARALLEL
 }

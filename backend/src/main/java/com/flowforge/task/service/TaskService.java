@@ -136,6 +136,93 @@ public class TaskService {
     }
 
     @Transactional
+    public WorkflowTask createTaskForSpecificApprover(
+        WorkflowInstance instance,
+        WorkflowStep step,
+        ServiceRequest request,
+        User approver,
+        int sequenceIndex
+    ) {
+        UUID orgId = instance.getOrganizationId();
+        TaskPriority priority = assignmentResolver.resolvePriority(step);
+        Instant now = Instant.now();
+
+        WorkflowTask task = new WorkflowTask();
+        task.setTaskNumber(sequenceGenerator.nextTaskNumber(orgId));
+        task.setOrganizationId(orgId);
+        task.setRequest(request);
+        task.setWorkflowInstance(instance);
+        task.setWorkflowStep(step);
+        task.setAssignedUser(approver);
+        task.setAssignedRole(step.getAssigneeRole());
+        task.setAssignedDepartment(request != null ? request.getDepartment() : approver.getDepartment());
+        task.setTitle(request != null ? step.getName() + " — " + request.getTitle() : step.getName());
+        task.setDescription(step.getDescription());
+        task.setTaskType(TaskType.APPROVAL);
+        task.setPriority(priority);
+        task.setStatus(TaskStatus.PENDING);
+        task.setAssignedAt(now);
+        if (step.getApprovalDeadlineHours() != null && step.getApprovalDeadlineHours() > 0) {
+            task.setDueAt(now.plus(step.getApprovalDeadlineHours(), ChronoUnit.HOURS));
+        }
+        task = taskRepository.save(task);
+
+        recordAssignment(task, approver, step.getAssigneeRole(), instance.getInitiatedBy(),
+            "INITIAL_POLICY_STEP_" + sequenceIndex, "Generated at step: " + step.getName(), now);
+        recordActivity(task, instance.getInitiatedBy(), "TASK_CREATED",
+            "Task " + task.getTaskNumber() + " assigned to " + approver.getFullName());
+        return task;
+    }
+
+    @Transactional
+    public WorkflowTask createActionRequiredTaskForRequester(
+        WorkflowInstance instance,
+        WorkflowStep step,
+        ServiceRequest request,
+        User requester,
+        String title,
+        String description
+    ) {
+        UUID orgId = instance.getOrganizationId();
+        Instant now = Instant.now();
+
+        WorkflowTask task = new WorkflowTask();
+        task.setTaskNumber(sequenceGenerator.nextTaskNumber(orgId));
+        task.setOrganizationId(orgId);
+        task.setRequest(request);
+        task.setWorkflowInstance(instance);
+        task.setWorkflowStep(step);
+        task.setAssignedUser(requester);
+        task.setAssignedDepartment(request != null ? request.getDepartment() : requester.getDepartment());
+        task.setTitle(title);
+        task.setDescription(description);
+        task.setTaskType(TaskType.ACTION_REQUIRED);
+        task.setPriority(TaskPriority.HIGH);
+        task.setStatus(TaskStatus.PENDING);
+        task.setAssignedAt(now);
+        task = taskRepository.save(task);
+
+        recordAssignment(task, requester, null, requester, "INFORMATION_REQUESTED", description, now);
+        recordActivity(task, requester, "TASK_CREATED",
+            "Action-required task " + task.getTaskNumber() + " created for requester");
+        return task;
+    }
+
+    @Transactional
+    public void completeOpenActionRequiredTasks(UUID instanceId, User actor) {
+        List<WorkflowTask> openTasks = taskRepository.findByWorkflowInstanceIdAndStatusIn(instanceId, OPEN_STATUSES);
+        Instant now = Instant.now();
+        for (WorkflowTask task : openTasks) {
+            if (task.getTaskType() == TaskType.ACTION_REQUIRED) {
+                task.setStatus(TaskStatus.COMPLETED);
+                task.setCompletedAt(now);
+                taskRepository.save(task);
+                recordActivity(task, actor, "TASK_COMPLETED", "Requester submitted requested information");
+            }
+        }
+    }
+
+    @Transactional
     public void cancelOpenTasksForInstance(UUID instanceId, User actor, String reason) {
         List<WorkflowTask> openTasks = taskRepository.findByWorkflowInstanceIdAndStatusIn(instanceId, OPEN_STATUSES);
         Instant now = Instant.now();

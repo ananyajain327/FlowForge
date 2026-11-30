@@ -153,7 +153,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   async function loadRequestMode(id) {
-    const res = await window.FlowApi.getRequest(id);
+    const [res, appHistRes, revRes] = await Promise.all([
+      window.FlowApi.getRequest(id),
+      window.FlowApi.getRequestApprovalHistory(id).catch(() => null),
+      window.FlowApi.getRequestRevisions(id).catch(() => null)
+    ]);
     const req = res.data;
 
     document.getElementById("ff-inst-title").textContent = `${req.requestNumber} — ${req.title}`;
@@ -215,12 +219,105 @@ document.addEventListener("DOMContentLoaded", () => {
       };
     }
 
+    const resubmitBtn = document.getElementById("ff-req-resubmit-btn");
+    if (resubmitBtn) {
+      const needsResubmit = req.status === "CHANGES_REQUESTED" || req.status === "INFORMATION_REQUESTED";
+      resubmitBtn.classList.toggle("d-none", !needsResubmit);
+      resubmitBtn.onclick = () => {
+        const entries = Object.entries(req.formData || {});
+        const fieldsHtml = entries
+          .map(
+            ([k, v]) => `
+          <div class="mb-2">
+            <label class="ff-form-label small">${escapeHtml(k)}</label>
+            <input type="text" class="form-control ff-form-control form-control-sm ff-resubmit-field" data-key="${escapeHtml(k)}" value="${escapeHtml(v ?? "")}">
+          </div>
+        `
+          )
+          .join("");
+
+        window.FlowUI.openModal({
+          title: `Resubmit ${req.requestNumber}`,
+          bodyHtml: `
+            <p class="small text-secondary mb-3">Update any requested details and add a note for the approvers.</p>
+            ${fieldsHtml}
+            <div class="mb-0 mt-2">
+              <label for="ff-resubmit-notes" class="ff-form-label">Response / Correction Notes</label>
+              <textarea id="ff-resubmit-notes" class="form-control ff-form-control" rows="2" maxlength="1000" placeholder="Updated requested details"></textarea>
+            </div>
+          `,
+          confirmLabel: "Resubmit Request",
+          onConfirm: async (modal) => {
+            const updatedData = {};
+            document.querySelectorAll(".ff-resubmit-field").forEach((el) => {
+              updatedData[el.dataset.key] = el.value;
+            });
+            const notes = document.getElementById("ff-resubmit-notes").value.trim() || null;
+            try {
+              await window.FlowApi.resubmitRequest(req.id, { formData: updatedData, notes });
+              modal.hide();
+              window.FlowUI.toast("Request resubmitted.", "success");
+              await load();
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Failed to resubmit request.", "danger");
+            }
+          }
+        });
+      };
+    }
+
     const combinedTimeline =
       req.executionHistory && req.executionHistory.length > 0 ? req.executionHistory : req.activity;
     renderTimeline(combinedTimeline);
     renderFormData(req.formData);
     renderTasks(req.tasks);
     renderComments(req.comments);
+
+    // Phase 8 Approval History & Revisions
+    const appHost = document.getElementById("ff-req-app-history-host");
+    const appCount = document.getElementById("ff-req-app-count");
+    const appList = appHistRes?.data || [];
+    if (appCount) appCount.textContent = `${appList.length} decision${appList.length === 1 ? "" : "s"}`;
+    if (appHost) {
+      appHost.innerHTML = appList.length === 0
+        ? `<div class="small text-muted">No approval decisions recorded yet.</div>`
+        : appList
+            .map(
+              (d) => `
+            <div class="p-2 mb-2 border rounded bg-light">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">${escapeHtml(d.approverName)} (${escapeHtml(d.stepName)}) — ${statusBadge(d.decision)}</span>
+                <span class="text-muted" style="font-size: 0.74rem;">${escapeHtml(formatDate(d.decidedAt))}</span>
+              </div>
+              ${d.reason ? `<div class="small text-danger mt-1">Reason: ${escapeHtml(d.reason)}</div>` : ""}
+              ${d.comments ? `<div class="small text-secondary mt-1">${escapeHtml(d.comments)}</div>` : ""}
+            </div>
+          `
+            )
+            .join("");
+    }
+
+    const revHost = document.getElementById("ff-req-revisions-host");
+    const revCount = document.getElementById("ff-req-rev-count");
+    const revList = revRes?.data || [];
+    if (revCount) revCount.textContent = `${revList.length} revision${revList.length === 1 ? "" : "s"}`;
+    if (revHost) {
+      revHost.innerHTML = revList.length === 0
+        ? `<div class="small text-muted">No revisions recorded yet.</div>`
+        : revList
+            .map(
+              (r) => `
+            <div class="p-2 mb-2 border rounded bg-light">
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-semibold small">Revision #${escapeHtml(r.revisionNumber)} by ${escapeHtml(r.submittedByName)}</span>
+                <span class="text-muted" style="font-size: 0.74rem;">${escapeHtml(formatDate(r.createdAt))}</span>
+              </div>
+              ${r.notes ? `<div class="small text-secondary mt-1">${escapeHtml(r.notes)}</div>` : ""}
+            </div>
+          `
+            )
+            .join("");
+    }
 
     const commentForm = document.getElementById("ff-req-comment-form");
     if (commentForm) {

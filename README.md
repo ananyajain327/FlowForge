@@ -50,6 +50,7 @@ For full details, see:
 - [Visual Workflow Builder & Configuration Guide](docs/workflow-builder.md)
 - [Workflow Execution Engine Guide](docs/workflow-execution-engine.md)
 - [Request Management & Task Inbox Guide](docs/request-task-management.md)
+- [Approval Engine & Decision Processing Guide](docs/approval-engine.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -102,7 +103,7 @@ FlowForge/
 - [x] **Phase 5**: Workflow creation, configuration, dynamic form builder, validation, versioning & templates
 - [x] **Phase 6**: Workflow execution engine (`V5` schema, state machine, condition evaluator, `/api/v1/workflow-instances/*`, My Requests UI)
 - [x] **Phase 7**: Request & task management (`V6` schema, request drafts & submission, concurrency-safe numbering, task inbox, claiming/reassignment, comments, live dashboard stats)
-- [ ] **Phase 8**: Approval engine
+- [x] **Phase 8**: Approval engine (`V7` schema, `ANY_ONE`/`ALL_APPROVERS`/`SEQUENTIAL`/`PARALLEL` policies, approve/reject/send-back/delegate/request-info, resubmission & revisions, workflow advancement)
 - [ ] **Phase 9**: SLA engine, reminders & escalation
 - [ ] **Phase 10**: Notifications (in-app & email) & audit logs
 - [ ] **Phase 11**: Analytics & reporting dashboards

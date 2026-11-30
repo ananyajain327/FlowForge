@@ -1,0 +1,681 @@
+package com.flowforge.approval.service;
+
+import com.flowforge.approval.ApprovalDecision;
+import com.flowforge.approval.PolicyExecutionStatus;
+import com.flowforge.approval.dto.ApprovalRecordDto;
+import com.flowforge.approval.dto.ApproveTaskRequest;
+import com.flowforge.approval.dto.DelegateTaskRequest;
+import com.flowforge.approval.dto.DelegationRecordDto;
+import com.flowforge.approval.dto.RejectTaskRequest;
+import com.flowforge.approval.dto.RequestInfoRequest;
+import com.flowforge.approval.dto.RequestRevisionDto;
+import com.flowforge.approval.dto.ResubmitRequestDto;
+import com.flowforge.approval.dto.SendBackRequest;
+import com.flowforge.approval.dto.TaskApprovalDetailsResponse;
+import com.flowforge.approval.entity.ApprovalDelegation;
+import com.flowforge.approval.entity.ApprovalPolicyExecution;
+import com.flowforge.approval.entity.ApprovalRecord;
+import com.flowforge.approval.entity.RequestRevision;
+import com.flowforge.approval.repository.ApprovalDelegationRepository;
+import com.flowforge.approval.repository.ApprovalPolicyExecutionRepository;
+import com.flowforge.approval.repository.ApprovalRecordRepository;
+import com.flowforge.approval.repository.RequestRevisionRepository;
+import com.flowforge.common.exception.BadRequestException;
+import com.flowforge.common.exception.ConflictException;
+import com.flowforge.common.exception.ResourceNotFoundException;
+import com.flowforge.common.util.NullSafe;
+import com.flowforge.request.RequestStatus;
+import com.flowforge.request.entity.RequestActivity;
+import com.flowforge.request.entity.ServiceRequest;
+import com.flowforge.request.repository.RequestActivityRepository;
+import com.flowforge.request.repository.ServiceRequestRepository;
+import com.flowforge.security.CustomUserDetails;
+import com.flowforge.task.TaskStatus;
+import com.flowforge.task.TaskType;
+import com.flowforge.task.entity.TaskActivity;
+import com.flowforge.task.entity.TaskAssignment;
+import com.flowforge.task.entity.WorkflowTask;
+import com.flowforge.task.repository.TaskActivityRepository;
+import com.flowforge.task.repository.TaskAssignmentRepository;
+import com.flowforge.task.repository.WorkflowTaskRepository;
+import com.flowforge.task.service.TaskService;
+import com.flowforge.user.User;
+import com.flowforge.user.UserRepository;
+import com.flowforge.workflow.ApprovalPolicy;
+import com.flowforge.workflow.WorkflowJsonMapper;
+import com.flowforge.workflow.WorkflowStep;
+import com.flowforge.workflowengine.ExecutionEventType;
+import com.flowforge.workflowengine.InstanceStatus;
+import com.flowforge.workflowengine.entity.WorkflowInstance;
+import com.flowforge.workflowengine.entity.WorkflowInstanceData;
+import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
+import com.flowforge.workflowengine.service.WorkflowExecutionService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class ApprovalService {
+
+    private static final List<ApprovalDecision> TERMINAL_TASK_DECISIONS = List.of(
+        ApprovalDecision.APPROVED,
+        ApprovalDecision.REJECTED,
+        ApprovalDecision.SENT_BACK
+    );
+
+    private final WorkflowTaskRepository taskRepository;
+    private final TaskAssignmentRepository taskAssignmentRepository;
+    private final TaskActivityRepository taskActivityRepository;
+    private final ServiceRequestRepository requestRepository;
+    private final RequestActivityRepository requestActivityRepository;
+    private final ApprovalRecordRepository approvalRecordRepository;
+    private final ApprovalDelegationRepository delegationRepository;
+    private final ApprovalPolicyExecutionRepository policyExecutionRepository;
+    private final RequestRevisionRepository revisionRepository;
+    private final WorkflowInstanceDataRepository instanceDataRepository;
+    private final UserRepository userRepository;
+    private final WorkflowExecutionService workflowExecutionService;
+    private final TaskService taskService;
+    private final WorkflowJsonMapper workflowJsonMapper;
+
+    @Transactional
+    public TaskApprovalDetailsResponse approveTask(
+        CustomUserDetails principal,
+        UUID taskId,
+        ApproveTaskRequest req
+    ) {
+        WorkflowTask task = loadActionableApprovalTask(principal, taskId);
+        User actor = loadActor(principal);
+        enforceSelfApprovalRule(task, actor);
+        preventDuplicateDecision(task);
+
+        Instant now = Instant.now();
+        task.setAssignedUser(actor);
+        task.setStatus(TaskStatus.COMPLETED);
+        task.setCompletedAt(now);
+        taskRepository.save(task);
+
+        recordTaskActivity(task, actor, "TASK_APPROVED",
+            req != null && req.comments() != null ? "Approved: " + req.comments() : "Approved by " + actor.getFullName());
+
+        ApprovalRecord record = buildRecord(
+            task, actor, ApprovalDecision.APPROVED,
+            req != null ? req.comments() : null,
+            null,
+            req != null && req.internalOnly(),
+            now
+        );
+        approvalRecordRepository.save(record);
+
+        WorkflowInstance instance = task.getWorkflowInstance();
+        WorkflowStep step = task.getWorkflowStep();
+        ApprovalPolicyExecution policyExec = getOrInitPolicyExecution(instance, step);
+
+        policyExec.setApprovedCount(policyExec.getApprovedCount() + 1);
+        policyExec.setUpdatedAt(now);
+
+        ApprovalPolicy policy = policyExec.getPolicy();
+        boolean satisfied = policy == ApprovalPolicy.ANY_ONE
+            || policyExec.getApprovedCount() >= policyExec.getRequiredCount();
+
+        if (satisfied) {
+            policyExec.setStatus(PolicyExecutionStatus.SATISFIED);
+            policyExecutionRepository.save(policyExec);
+            taskService.cancelOpenTasksForInstance(
+                instance.getId(), actor, "Approval step satisfied under policy " + policy);
+            workflowExecutionService.advanceAfterApproval(
+                instance.getId(), step.getId(), actor, req != null ? req.comments() : null);
+        } else {
+            if (policy == ApprovalPolicy.SEQUENTIAL) {
+                int nextIdx = policyExec.getCurrentSequenceIndex() + 1;
+                policyExec.setCurrentSequenceIndex(nextIdx);
+                List<String> approverIds = workflowJsonMapper.readStringList(policyExec.getApproverIdsJson());
+                if (nextIdx < approverIds.size()) {
+                    UUID nextUserId = UUID.fromString(approverIds.get(nextIdx));
+                    User nextApprover = userRepository.findByIdAndOrganizationId(nextUserId, instance.getOrganizationId())
+                        .orElseThrow(() -> new BadRequestException("Next sequential approver not found"));
+                    taskService.createTaskForSpecificApprover(instance, step, task.getRequest(), nextApprover, nextIdx);
+                }
+            }
+            policyExecutionRepository.save(policyExec);
+        }
+
+        return getTaskApprovalDetails(principal, taskId);
+    }
+
+    @Transactional
+    public TaskApprovalDetailsResponse rejectTask(
+        CustomUserDetails principal,
+        UUID taskId,
+        RejectTaskRequest req
+    ) {
+        WorkflowTask task = loadActionableApprovalTask(principal, taskId);
+        User actor = loadActor(principal);
+        preventDuplicateDecision(task);
+
+        Instant now = Instant.now();
+        task.setAssignedUser(actor);
+        task.setStatus(TaskStatus.COMPLETED);
+        task.setCompletedAt(now);
+        taskRepository.save(task);
+        recordTaskActivity(task, actor, "TASK_REJECTED", "Rejected: " + req.reason());
+
+        approvalRecordRepository.save(buildRecord(
+            task, actor, ApprovalDecision.REJECTED, req.comments(), req.reason(), req.internalOnly(), now));
+
+        WorkflowInstance instance = task.getWorkflowInstance();
+        WorkflowStep step = task.getWorkflowStep();
+        ApprovalPolicyExecution policyExec = getOrInitPolicyExecution(instance, step);
+        policyExec.setRejectedCount(policyExec.getRejectedCount() + 1);
+        policyExec.setStatus(PolicyExecutionStatus.REJECTED);
+        policyExec.setUpdatedAt(now);
+        policyExecutionRepository.save(policyExec);
+
+        taskService.cancelOpenTasksForInstance(instance.getId(), actor, "Rejected: " + req.reason());
+        workflowExecutionService.rejectWorkflow(instance.getId(), step.getId(), actor, req.reason());
+
+        if (task.getRequest() != null) {
+            ServiceRequest sr = task.getRequest();
+            sr.setStatus(RequestStatus.REJECTED);
+            sr.setCompletedAt(now);
+            requestRepository.save(sr);
+            recordRequestActivity(sr, actor, "REQUEST_REJECTED", "Rejected by " + actor.getFullName() + ": " + req.reason());
+        }
+
+        return getTaskApprovalDetails(principal, taskId);
+    }
+
+    @Transactional
+    public TaskApprovalDetailsResponse sendBackTask(
+        CustomUserDetails principal,
+        UUID taskId,
+        SendBackRequest req
+    ) {
+        WorkflowTask task = loadActionableApprovalTask(principal, taskId);
+        User actor = loadActor(principal);
+        preventDuplicateDecision(task);
+
+        Instant now = Instant.now();
+        task.setAssignedUser(actor);
+        task.setStatus(TaskStatus.COMPLETED);
+        task.setCompletedAt(now);
+        taskRepository.save(task);
+        recordTaskActivity(task, actor, "TASK_SENT_BACK", "Sent back: " + req.reason());
+
+        approvalRecordRepository.save(buildRecord(
+            task, actor, ApprovalDecision.SENT_BACK, req.comments(), req.reason(), false, now));
+
+        WorkflowInstance instance = task.getWorkflowInstance();
+        WorkflowStep step = task.getWorkflowStep();
+        ApprovalPolicyExecution policyExec = getOrInitPolicyExecution(instance, step);
+        policyExec.setStatus(PolicyExecutionStatus.SENT_BACK);
+        policyExec.setUpdatedAt(now);
+        policyExecutionRepository.save(policyExec);
+
+        taskService.cancelOpenTasksForInstance(instance.getId(), actor, "Sent back for changes: " + req.reason());
+
+        workflowExecutionService.recordApprovalLifecycleEvent(
+            instance.getId(), ExecutionEventType.SENT_BACK, step, actor,
+            "Sent back by " + actor.getFullName() + ": " + req.reason());
+
+        if (task.getRequest() != null) {
+            ServiceRequest sr = task.getRequest();
+            saveRevisionSnapshot(sr, sr.getRequester(), loadInstanceFormData(instance.getId()),
+                "Snapshot before send-back: " + req.reason());
+            sr.setStatus(RequestStatus.CHANGES_REQUESTED);
+            requestRepository.save(sr);
+            recordRequestActivity(sr, actor, "SENT_BACK", "Sent back for changes: " + req.reason());
+        }
+
+        return getTaskApprovalDetails(principal, taskId);
+    }
+
+    @Transactional
+    public TaskApprovalDetailsResponse delegateTask(
+        CustomUserDetails principal,
+        UUID taskId,
+        DelegateTaskRequest req
+    ) {
+        WorkflowTask task = loadActionableApprovalTask(principal, taskId);
+        if (!task.getWorkflowStep().isAllowReassignment()) {
+            throw new BadRequestException("Delegation is not permitted for this workflow step");
+        }
+
+        User actor = loadActor(principal);
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+
+        if (req.targetUserId().equals(actor.getId())) {
+            throw new BadRequestException("Cannot delegate a task to yourself");
+        }
+        User target = userRepository.findByIdAndOrganizationId(req.targetUserId(), orgId)
+            .orElseThrow(() -> new BadRequestException("Target delegate user does not belong to this organization"));
+        if (!target.isActive()) {
+            throw new BadRequestException("Cannot delegate task to an inactive user");
+        }
+        if (delegationRepository.existsByTaskIdAndToUserId(task.getId(), target.getId())) {
+            throw new BadRequestException("Delegation loop detected: task was already delegated to this user");
+        }
+        if (task.getAssignedRole() != null) {
+            String requiredRole = task.getAssignedRole().getName().name();
+            boolean hasRole = target.getRoles().stream()
+                .anyMatch(r -> r.getName().name().equals(requiredRole) || r.getName().name().equals("ADMIN"));
+            if (!hasRole) {
+                throw new BadRequestException(
+                    "Target user does not hold required role (" + requiredRole + ") for this task");
+            }
+        }
+
+        Instant now = Instant.now();
+        task.setAssignedUser(target);
+        task.setAssignedAt(now);
+        taskRepository.save(task);
+
+        ApprovalDelegation del = new ApprovalDelegation();
+        del.setOrganizationId(orgId);
+        del.setTask(task);
+        del.setFromUser(actor);
+        del.setToUser(target);
+        del.setReason(req.reason());
+        del.setDelegatedAt(now);
+        delegationRepository.save(del);
+
+        ApprovalRecord rec = buildRecord(task, actor, ApprovalDecision.DELEGATED, null, req.reason(), false, now);
+        rec.setDelegatedFrom(actor);
+        rec.setDelegatedTo(target);
+        approvalRecordRepository.save(rec);
+
+        TaskAssignment assignment = new TaskAssignment();
+        assignment.setTask(task);
+        assignment.setOrganizationId(orgId);
+        assignment.setAssigneeUser(target);
+        assignment.setAssigneeRole(task.getAssignedRole());
+        assignment.setAssignedBy(actor);
+        assignment.setAction("DELEGATED");
+        assignment.setNotes(req.reason());
+        assignment.setAssignedAt(now);
+        taskAssignmentRepository.save(assignment);
+
+        recordTaskActivity(task, actor, "TASK_DELEGATED",
+            "Delegated from " + actor.getFullName() + " to " + target.getFullName());
+
+        return getTaskApprovalDetails(principal, taskId);
+    }
+
+    @Transactional
+    public TaskApprovalDetailsResponse requestInformation(
+        CustomUserDetails principal,
+        UUID taskId,
+        RequestInfoRequest req
+    ) {
+        WorkflowTask task = loadActionableApprovalTask(principal, taskId);
+        User actor = loadActor(principal);
+        Instant now = Instant.now();
+
+        approvalRecordRepository.save(buildRecord(
+            task, actor, ApprovalDecision.INFORMATION_REQUESTED, req.comments(), req.reason(), false, now));
+
+        WorkflowInstance instance = task.getWorkflowInstance();
+        WorkflowStep step = task.getWorkflowStep();
+        ApprovalPolicyExecution policyExec = getOrInitPolicyExecution(instance, step);
+        policyExec.setStatus(PolicyExecutionStatus.PAUSED_FOR_INFO);
+        policyExec.setUpdatedAt(now);
+        policyExecutionRepository.save(policyExec);
+
+        recordTaskActivity(task, actor, "INFORMATION_REQUESTED", "Requested info: " + req.reason());
+        workflowExecutionService.recordApprovalLifecycleEvent(
+            instance.getId(), ExecutionEventType.INFORMATION_REQUESTED, step, actor,
+            "Information requested by " + actor.getFullName() + ": " + req.reason());
+
+        User requester = task.getRequest() != null ? task.getRequest().getRequester() : instance.getInitiatedBy();
+        taskService.createActionRequiredTaskForRequester(
+            instance,
+            step,
+            task.getRequest(),
+            requester,
+            "Provide Information — " + (task.getRequest() != null ? task.getRequest().getTitle() : step.getName()),
+            req.reason()
+        );
+
+        if (task.getRequest() != null) {
+            ServiceRequest sr = task.getRequest();
+            sr.setStatus(RequestStatus.INFORMATION_REQUESTED);
+            requestRepository.save(sr);
+            recordRequestActivity(sr, actor, "INFORMATION_REQUESTED", "Information requested: " + req.reason());
+        }
+
+        return getTaskApprovalDetails(principal, taskId);
+    }
+
+    @Transactional
+    public void resubmitRequest(CustomUserDetails principal, UUID requestId, ResubmitRequestDto dto) {
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        ServiceRequest sr = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
+
+        boolean isOwner = sr.getRequester().getId().equals(principal.getId());
+        boolean isAdmin = principal.getRoleNames().contains("ADMIN");
+        if (!isOwner && !isAdmin) {
+            throw new AccessDeniedException("Only the requester or an administrator can resubmit this request");
+        }
+
+        if (sr.getStatus() != RequestStatus.CHANGES_REQUESTED
+            && sr.getStatus() != RequestStatus.INFORMATION_REQUESTED) {
+            throw new BadRequestException(
+                "Only requests with CHANGES_REQUESTED or INFORMATION_REQUESTED status can be resubmitted");
+        }
+
+        User actor = loadActor(principal);
+        WorkflowInstance instance = sr.getWorkflowInstance();
+        if (instance == null || instance.getStatus() != InstanceStatus.WAITING_FOR_APPROVAL) {
+            throw new BadRequestException("Associated workflow instance is not in a resumable state");
+        }
+
+        boolean wasSentBack = sr.getStatus() == RequestStatus.CHANGES_REQUESTED;
+        Map<String, Object> mergedFormData = new LinkedHashMap<>(loadInstanceFormData(instance.getId()));
+        if (dto != null && dto.formData() != null) {
+            mergedFormData.putAll(dto.formData());
+        }
+
+        saveRevisionSnapshot(sr, actor, mergedFormData,
+            dto != null && dto.notes() != null ? dto.notes() : "Resubmitted by requester");
+
+        taskService.completeOpenActionRequiredTasks(instance.getId(), actor);
+
+        if (!wasSentBack && instance.getCurrentStep() != null) {
+            policyExecutionRepository
+                .findTopByWorkflowInstanceIdAndWorkflowStepIdOrderByRoundNumberDesc(
+                    instance.getId(), instance.getCurrentStep().getId())
+                .ifPresent(exec -> {
+                    if (exec.getStatus() == PolicyExecutionStatus.PAUSED_FOR_INFO) {
+                        exec.setStatus(PolicyExecutionStatus.PENDING);
+                        exec.setUpdatedAt(Instant.now());
+                        policyExecutionRepository.save(exec);
+                    }
+                });
+        }
+
+        workflowExecutionService.resubmitWorkflow(
+            instance.getId(),
+            mergedFormData,
+            actor,
+            dto != null ? dto.notes() : null,
+            wasSentBack
+        );
+
+        sr.setStatus(RequestStatus.WAITING_FOR_APPROVAL);
+        requestRepository.save(sr);
+        recordRequestActivity(sr, actor, "REQUEST_RESUBMITTED",
+            dto != null && dto.notes() != null ? "Resubmitted: " + dto.notes() : "Resubmitted by " + actor.getFullName());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ApprovalRecordDto> getRequestApprovalHistory(CustomUserDetails principal, UUID requestId) {
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        ServiceRequest sr = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
+
+        boolean canSeeInternal = principal.getRoleNames().contains("ADMIN")
+            || principal.getRoleNames().contains("MANAGER")
+            || principal.getRoleNames().contains("APPROVER");
+
+        if (!canSeeInternal && !sr.getRequester().getId().equals(principal.getId())) {
+            throw new AccessDeniedException("You do not have permission to view this approval history");
+        }
+
+        return approvalRecordRepository.findByRequestIdAndOrgOrderByDecidedAtAsc(requestId, orgId).stream()
+            .filter(r -> canSeeInternal || !r.isInternalOnly())
+            .map(this::toRecordDto)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<RequestRevisionDto> getRequestRevisions(CustomUserDetails principal, UUID requestId) {
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
+
+        return revisionRepository.findByRequestIdAndOrgOrderByRevisionNumberDesc(requestId, orgId).stream()
+            .map(rev -> new RequestRevisionDto(
+                rev.getId(),
+                rev.getRevisionNumber(),
+                rev.getSubmittedBy().getId(),
+                rev.getSubmittedBy().getFullName(),
+                workflowJsonMapper.readMap(rev.getFormDataJson()),
+                rev.getNotes(),
+                rev.getCreatedAt()
+            ))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TaskApprovalDetailsResponse getTaskApprovalDetails(CustomUserDetails principal, UUID taskId) {
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+
+        ApprovalPolicy policy = task.getWorkflowStep().getApprovalPolicy() == null
+            ? ApprovalPolicy.ANY_ONE : task.getWorkflowStep().getApprovalPolicy();
+
+        ApprovalPolicyExecution exec = policyExecutionRepository
+            .findTopByWorkflowInstanceIdAndWorkflowStepIdOrderByRoundNumberDesc(
+                task.getWorkflowInstance().getId(), task.getWorkflowStep().getId())
+            .orElse(null);
+
+        List<ApprovalRecordDto> decisions = approvalRecordRepository
+            .findByTaskIdAndOrgOrderByDecidedAtAsc(task.getId(), orgId).stream()
+            .map(this::toRecordDto)
+            .toList();
+
+        List<DelegationRecordDto> delegations = delegationRepository
+            .findByTaskIdAndOrgOrderByDelegatedAtAsc(task.getId(), orgId).stream()
+            .map(d -> new DelegationRecordDto(
+                d.getId(), d.getTask().getId(),
+                d.getFromUser().getId(), d.getFromUser().getFullName(),
+                d.getToUser().getId(), d.getToUser().getFullName(),
+                d.getReason(), d.getDelegatedAt()
+            ))
+            .toList();
+
+        boolean canAct = isTaskActionableByUser(principal, task);
+
+        return new TaskApprovalDetailsResponse(
+            task.getId(),
+            task.getTaskNumber(),
+            task.getStatus(),
+            policy,
+            exec != null ? exec.getStatus() : PolicyExecutionStatus.PENDING,
+            exec != null ? exec.getRequiredCount() : 1,
+            exec != null ? exec.getApprovedCount() : 0,
+            exec != null ? exec.getRejectedCount() : 0,
+            task.getWorkflowStep().isAllowReassignment(),
+            canAct,
+            decisions,
+            delegations
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    private WorkflowTask loadActionableApprovalTask(CustomUserDetails principal, UUID taskId) {
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+
+        if (task.getTaskType() != TaskType.APPROVAL) {
+            throw new BadRequestException("Approval actions can only be performed on APPROVAL tasks");
+        }
+        if (task.getStatus() != TaskStatus.PENDING && task.getStatus() != TaskStatus.IN_PROGRESS) {
+            throw new BadRequestException("Task is no longer actionable (status: " + task.getStatus() + ")");
+        }
+        if (task.getWorkflowInstance().getStatus() != InstanceStatus.WAITING_FOR_APPROVAL) {
+            throw new BadRequestException("Workflow instance is not waiting for approval");
+        }
+        if (!isTaskActionableByUser(principal, task)) {
+            throw new AccessDeniedException("You are not authorized to act on this approval task");
+        }
+        return task;
+    }
+
+    private boolean isTaskActionableByUser(CustomUserDetails principal, WorkflowTask task) {
+        if (task.getStatus() != TaskStatus.PENDING && task.getStatus() != TaskStatus.IN_PROGRESS) {
+            return false;
+        }
+        if (task.getTaskType() != TaskType.APPROVAL) {
+            return false;
+        }
+        if (task.getAssignedUser() != null) {
+            return task.getAssignedUser().getId().equals(principal.getId());
+        }
+        if (task.getAssignedRole() != null) {
+            boolean hasRole = principal.getRoleNames().contains(task.getAssignedRole().getName().name());
+            boolean deptOk = task.getAssignedDepartment() == null
+                || task.getAssignedDepartment().getId().equals(principal.getDepartmentId());
+            return hasRole && deptOk;
+        }
+        return false;
+    }
+
+    private void enforceSelfApprovalRule(WorkflowTask task, User actor) {
+        Map<String, Object> config = workflowJsonMapper.readMap(task.getWorkflowStep().getConfigJson());
+        Object allowSelf = config.get("allowSelfApproval");
+        if (Boolean.FALSE.equals(allowSelf) || "false".equalsIgnoreCase(String.valueOf(allowSelf))) {
+            UUID initiatorId = task.getWorkflowInstance().getInitiatedBy().getId();
+            if (initiatorId.equals(actor.getId())) {
+                throw new AccessDeniedException("Self-approval is prohibited by this workflow step");
+            }
+        }
+    }
+
+    private void preventDuplicateDecision(WorkflowTask task) {
+        if (approvalRecordRepository.existsByTaskIdAndDecisionIn(task.getId(), TERMINAL_TASK_DECISIONS)) {
+            throw new ConflictException("A terminal decision has already been recorded for this task");
+        }
+    }
+
+    private ApprovalPolicyExecution getOrInitPolicyExecution(WorkflowInstance instance, WorkflowStep step) {
+        return policyExecutionRepository
+            .findTopByWorkflowInstanceIdAndWorkflowStepIdOrderByRoundNumberDesc(instance.getId(), step.getId())
+            .orElseGet(() -> {
+                ApprovalPolicyExecution exec = new ApprovalPolicyExecution();
+                exec.setOrganizationId(instance.getOrganizationId());
+                exec.setWorkflowInstance(instance);
+                exec.setWorkflowStep(step);
+                exec.setRoundNumber(1);
+                exec.setPolicy(step.getApprovalPolicy() == null ? ApprovalPolicy.ANY_ONE : step.getApprovalPolicy());
+                exec.setRequiredCount(1);
+                exec.setStatus(PolicyExecutionStatus.PENDING);
+                exec.setUpdatedAt(Instant.now());
+                return policyExecutionRepository.save(exec);
+            });
+    }
+
+    private User loadActor(CustomUserDetails principal) {
+        return userRepository.findById(NullSafe.uuid(principal.getId()))
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+
+    private ApprovalRecord buildRecord(
+        WorkflowTask task,
+        User approver,
+        ApprovalDecision decision,
+        String comments,
+        String reason,
+        boolean internalOnly,
+        Instant now
+    ) {
+        ApprovalRecord r = new ApprovalRecord();
+        r.setOrganizationId(task.getOrganizationId());
+        r.setRequest(task.getRequest());
+        r.setWorkflowInstance(task.getWorkflowInstance());
+        r.setTask(task);
+        r.setWorkflowStep(task.getWorkflowStep());
+        r.setApprover(approver);
+        r.setDecision(decision);
+        r.setComments(comments);
+        r.setReason(reason);
+        r.setInternalOnly(internalOnly);
+        r.setDecidedAt(now);
+        return r;
+    }
+
+    private void saveRevisionSnapshot(
+        ServiceRequest sr,
+        User submittedBy,
+        Map<String, Object> formData,
+        String notes
+    ) {
+        int nextRev = (int) revisionRepository.countByRequestId(sr.getId()) + 1;
+        RequestRevision rev = new RequestRevision();
+        rev.setOrganizationId(sr.getOrganizationId());
+        rev.setRequest(sr);
+        rev.setRevisionNumber(nextRev);
+        rev.setSubmittedBy(submittedBy);
+        rev.setFormDataJson(workflowJsonMapper.writeJson(formData));
+        rev.setNotes(notes);
+        rev.setCreatedAt(Instant.now());
+        revisionRepository.save(rev);
+    }
+
+    private Map<String, Object> loadInstanceFormData(UUID instanceId) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (WorkflowInstanceData row : instanceDataRepository.findByInstanceId(instanceId)) {
+            map.put(row.getFieldKey(), row.getFieldValue());
+        }
+        return map;
+    }
+
+    private void recordTaskActivity(WorkflowTask task, User actor, String action, String details) {
+        TaskActivity act = new TaskActivity();
+        act.setTask(task);
+        act.setOrganizationId(task.getOrganizationId());
+        act.setActor(actor);
+        act.setAction(action);
+        act.setDetails(details);
+        act.setOccurredAt(Instant.now());
+        taskActivityRepository.save(act);
+    }
+
+    private void recordRequestActivity(ServiceRequest req, User actor, String action, String details) {
+        RequestActivity act = new RequestActivity();
+        act.setRequest(req);
+        act.setOrganizationId(req.getOrganizationId());
+        act.setActor(actor);
+        act.setAction(action);
+        act.setDetails(details);
+        act.setOccurredAt(Instant.now());
+        requestActivityRepository.save(act);
+    }
+
+    private ApprovalRecordDto toRecordDto(ApprovalRecord r) {
+        return new ApprovalRecordDto(
+            r.getId(),
+            r.getRequest() != null ? r.getRequest().getId() : null,
+            r.getWorkflowInstance().getId(),
+            r.getTask().getId(),
+            r.getTask().getTaskNumber(),
+            r.getWorkflowStep().getId(),
+            r.getWorkflowStep().getName(),
+            r.getApprover().getId(),
+            r.getApprover().getFullName(),
+            r.getDecision(),
+            r.getComments(),
+            r.getReason(),
+            r.isInternalOnly(),
+            r.getDelegatedFrom() != null ? r.getDelegatedFrom().getId() : null,
+            r.getDelegatedFrom() != null ? r.getDelegatedFrom().getFullName() : null,
+            r.getDelegatedTo() != null ? r.getDelegatedTo().getId() : null,
+            r.getDelegatedTo() != null ? r.getDelegatedTo().getFullName() : null,
+            r.getDecidedAt()
+        );
+    }
+}

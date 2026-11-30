@@ -35,6 +35,7 @@ import com.flowforge.workflowengine.engine.StepExecutor;
 import com.flowforge.workflowengine.entity.WorkflowExecutionEvent;
 import com.flowforge.workflowengine.entity.WorkflowInstance;
 import com.flowforge.workflowengine.entity.WorkflowInstanceData;
+import com.flowforge.workflowengine.event.ApprovalStepReachedEvent;
 import com.flowforge.workflowengine.event.WorkflowInstanceCancelledEvent;
 import com.flowforge.workflowengine.exception.ConditionEvaluationException;
 import com.flowforge.workflowengine.exception.InvalidTransitionException;
@@ -44,6 +45,8 @@ import com.flowforge.workflowengine.execution.FormDataValidator;
 import com.flowforge.workflowengine.repository.WorkflowExecutionEventRepository;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
 import com.flowforge.workflowengine.repository.WorkflowInstanceRepository;
+import com.flowforge.workflowengine.transition.TransitionResolver;
+import com.flowforge.workflowengine.transition.TransitionResolver.WorkflowJsonMapperBridge;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -83,6 +86,8 @@ public class WorkflowExecutionService {
     private final WorkflowExecutionEventRepository eventRepository;
     private final FormDataValidator formDataValidator;
     private final StepExecutor stepExecutor;
+    private final TransitionResolver transitionResolver;
+    private final WorkflowJsonMapperBridge jsonMapperBridge;
     private final WorkflowJsonMapper workflowJsonMapper;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -264,6 +269,132 @@ public class WorkflowExecutionService {
         eventPublisher.publishEvent(new WorkflowInstanceCancelledEvent(instance, actor, reason));
 
         return toResponse(instance, loadFormDataMap(instance.getId()));
+    }
+
+    /**
+     * Advances a WAITING_FOR_APPROVAL workflow instance past an approved step.
+     */
+    @Transactional(noRollbackFor = {
+        MaxTransitionsExceededException.class,
+        InvalidTransitionException.class,
+        ConditionEvaluationException.class
+    })
+    public WorkflowInstance advanceAfterApproval(UUID instanceId, UUID approvedStepId, User actor, String comments) {
+        WorkflowInstance instance = instanceRepository.findById(NullSafe.uuid(instanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow instance not found"));
+
+        if (instance.getStatus() != InstanceStatus.WAITING_FOR_APPROVAL) {
+            throw new BadRequestException(
+                "Cannot advance workflow instance in status: " + instance.getStatus());
+        }
+        WorkflowStep currentStep = instance.getCurrentStep();
+        if (currentStep == null || !currentStep.getId().equals(approvedStepId)) {
+            throw new BadRequestException("Workflow instance is no longer at the approved step");
+        }
+
+        recordEvent(instance, ExecutionEventType.APPROVAL_GRANTED, currentStep, actor,
+            comments != null ? "Approved by " + actor.getFullName() + ": " + comments
+                : "Approved by " + actor.getFullName());
+
+        Map<String, Object> formData = loadFormDataMap(instance.getId());
+        WorkflowVersion version = instance.getWorkflowVersion();
+        WorkflowStep nextStep = transitionResolver.resolveNext(currentStep, version, formData, jsonMapperBridge);
+
+        recordEvent(instance, ExecutionEventType.TRANSITION_EXECUTED, currentStep, actor,
+            "Transition: " + currentStep.getStepKey() + " -> " + nextStep.getStepKey());
+
+        instance.setStatus(InstanceStatus.RUNNING);
+        instance.setCurrentStep(nextStep);
+        stepExecutor.execute(instance, nextStep, version, formData, new int[]{0});
+        return instanceRepository.save(instance);
+    }
+
+    /**
+     * Marks a WAITING_FOR_APPROVAL workflow instance as REJECTED.
+     */
+    @Transactional
+    public WorkflowInstance rejectWorkflow(UUID instanceId, UUID stepId, User actor, String reason) {
+        WorkflowInstance instance = instanceRepository.findById(NullSafe.uuid(instanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow instance not found"));
+
+        if (instance.getStatus() != InstanceStatus.WAITING_FOR_APPROVAL) {
+            throw new BadRequestException(
+                "Cannot reject workflow instance in status: " + instance.getStatus());
+        }
+
+        WorkflowStep step = instance.getCurrentStep();
+        instance.setStatus(InstanceStatus.REJECTED);
+        instance.setCompletedAt(Instant.now());
+        instance = instanceRepository.save(instance);
+
+        recordEvent(instance, ExecutionEventType.APPROVAL_REJECTED, step, actor,
+            "Rejected by " + actor.getFullName() + ": " + reason);
+        recordEvent(instance, ExecutionEventType.WORKFLOW_REJECTED, step, actor,
+            "Workflow rejected at step: " + (step != null ? step.getName() : "Unknown"));
+        return instance;
+    }
+
+    @Transactional
+    public void recordApprovalLifecycleEvent(
+        UUID instanceId,
+        ExecutionEventType eventType,
+        WorkflowStep step,
+        User actor,
+        String description
+    ) {
+        WorkflowInstance instance = instanceRepository.findById(NullSafe.uuid(instanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow instance not found"));
+        recordEvent(instance, eventType, step, actor, description);
+    }
+
+    @Transactional
+    public WorkflowInstance resubmitWorkflow(
+        UUID instanceId,
+        Map<String, Object> updatedFormData,
+        User actor,
+        String notes,
+        boolean retriggerApprovalStep
+    ) {
+        WorkflowInstance instance = instanceRepository.findById(NullSafe.uuid(instanceId))
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow instance not found"));
+
+        if (instance.getStatus() != InstanceStatus.WAITING_FOR_APPROVAL) {
+            throw new BadRequestException("Workflow instance cannot be resubmitted in status: " + instance.getStatus());
+        }
+
+        WorkflowVersion version = instance.getWorkflowVersion();
+        List<WorkflowFormField> formFields = loadFormFields(version.getId());
+        formDataValidator.validate(formFields, updatedFormData);
+
+        if (updatedFormData != null && !updatedFormData.isEmpty()) {
+            List<WorkflowInstanceData> existingRows = instanceDataRepository.findByInstanceId(instance.getId());
+            Map<String, WorkflowInstanceData> byKey = existingRows.stream()
+                .collect(Collectors.toMap(WorkflowInstanceData::getFieldKey, r -> r, (a, b) -> a));
+            Map<String, FormFieldType> typeByKey = formFields.stream()
+                .collect(Collectors.toMap(WorkflowFormField::getFieldKey, WorkflowFormField::getFieldType, (a, b) -> a));
+
+            for (Map.Entry<String, Object> entry : updatedFormData.entrySet()) {
+                WorkflowInstanceData row = byKey.get(entry.getKey());
+                if (row == null) {
+                    row = new WorkflowInstanceData();
+                    row.setInstance(instance);
+                    row.setFieldKey(entry.getKey());
+                    row.setFieldType(typeByKey.getOrDefault(entry.getKey(), FormFieldType.TEXT));
+                }
+                row.setFieldValue(entry.getValue() == null ? null : entry.getValue().toString());
+                instanceDataRepository.save(row);
+            }
+        }
+
+        WorkflowStep currentStep = instance.getCurrentStep();
+        recordEvent(instance, ExecutionEventType.RESUBMITTED, currentStep, actor,
+            notes != null ? "Resubmitted by " + actor.getFullName() + ": " + notes
+                : "Resubmitted by " + actor.getFullName());
+
+        if (retriggerApprovalStep && currentStep != null) {
+            eventPublisher.publishEvent(new ApprovalStepReachedEvent(instance, currentStep));
+        }
+        return instance;
     }
 
     // -------------------------------------------------------------------------

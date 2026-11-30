@@ -33,15 +33,20 @@
 
         <div id="ff-td-alert" class="alert alert-danger d-none" role="alert"></div>
 
-        <!-- Action Bar (Phase 7: Claim, In Progress, Release, Reassign; Approval Decisions in Phase 8) -->
+        <!-- Action Bar (Phase 7 + Phase 8 Approval Decisions) -->
         <div class="ff-card mb-4">
           <div class="ff-card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="small text-secondary" id="ff-td-action-hint">
-              Approval decisions (Approve / Reject / Request Changes) connect in Phase 8.
+              Loading approval policy...
             </div>
             <div class="d-flex flex-wrap gap-2">
-              <button type="button" class="ff-btn ff-btn-primary ff-btn-sm d-none" id="ff-td-claim-btn">Claim Task</button>
-              <button type="button" class="ff-btn ff-btn-primary ff-btn-sm d-none" id="ff-td-start-btn">Mark In Progress</button>
+              <button type="button" class="ff-btn ff-btn-primary ff-btn-sm d-none" id="ff-td-approve-btn">Approve</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm text-danger d-none" id="ff-td-reject-btn">Reject</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-sendback-btn">Send Back</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-reqinfo-btn">Request Info</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-delegate-btn">Delegate</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-claim-btn">Claim Task</button>
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-start-btn">Mark In Progress</button>
               <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-pending-btn">Return to Pending</button>
               <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-release-btn">Release to Queue</button>
               <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-td-reassign-btn">Reassign</button>
@@ -104,6 +109,17 @@
                 <div id="ff-td-timeline" class="ff-timeline"></div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Approval Decisions & Delegations (Phase 8) -->
+        <div class="ff-card mb-4">
+          <div class="ff-card-header">
+            <h3 class="ff-card-title">Approval Decisions &amp; Delegations</h3>
+            <span class="small text-muted" id="ff-td-decision-count">0 decisions</span>
+          </div>
+          <div class="ff-card-body" id="ff-td-decisions-host">
+            <div class="small text-muted">No approval decisions recorded yet.</div>
           </div>
         </div>
 

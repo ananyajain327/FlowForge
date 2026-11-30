@@ -449,6 +449,61 @@ window.FlowApi = (() => {
     });
   }
 
+  // Approval Engine (Phase 8)
+  function approveTask(taskId, body = {}) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/approve`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function rejectTask(taskId, body) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/reject`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function sendBackTask(taskId, body) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/send-back`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function delegateTask(taskId, body) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/delegate`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function requestTaskInformation(taskId, body) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/request-information`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function resubmitRequest(requestId, body = {}) {
+    return request(`/requests/${encodeURIComponent(requestId)}/resubmit`, {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function getRequestApprovalHistory(requestId) {
+    return request(`/requests/${encodeURIComponent(requestId)}/approval-history`, { method: "GET" });
+  }
+
+  function getRequestRevisions(requestId) {
+    return request(`/requests/${encodeURIComponent(requestId)}/revisions`, { method: "GET" });
+  }
+
+  function getTaskApprovalDetails(taskId) {
+    return request(`/tasks/${encodeURIComponent(taskId)}/approval-details`, { method: "GET" });
+  }
+
   return {
     ApiError,
     request,
@@ -520,6 +575,15 @@ window.FlowApi = (() => {
     updateTaskStatus,
     getTaskHistory,
     addTaskComment,
-    updateTaskComment
+    updateTaskComment,
+    approveTask,
+    rejectTask,
+    sendBackTask,
+    delegateTask,
+    requestTaskInformation,
+    resubmitRequest,
+    getRequestApprovalHistory,
+    getRequestRevisions,
+    getTaskApprovalDetails
   };
 })();

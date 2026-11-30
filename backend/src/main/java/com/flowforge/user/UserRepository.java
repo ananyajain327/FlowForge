@@ -159,4 +159,17 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         @Param("organizationId") UUID organizationId,
         @Param("roleName") RoleName roleName
     );
+
+    @Query("""
+        SELECT DISTINCT u FROM User u
+        JOIN u.roles r
+        WHERE u.organization.id = :organizationId
+          AND u.active = true
+          AND r.name = :roleName
+        ORDER BY u.fullName ASC
+        """)
+    List<User> findActiveUsersByOrganizationIdAndRoleName(
+        @Param("organizationId") UUID organizationId,
+        @Param("roleName") RoleName roleName
+    );
 }

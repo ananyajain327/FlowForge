@@ -9,6 +9,7 @@ import com.flowforge.user.RoleName;
 import com.flowforge.user.RoleRepository;
 import com.flowforge.user.User;
 import com.flowforge.user.UserRepository;
+import com.flowforge.workflow.ApprovalPolicy;
 import com.flowforge.workflow.AssigneeType;
 import com.flowforge.workflow.WorkflowJsonMapper;
 import com.flowforge.workflow.WorkflowStep;
@@ -16,6 +17,8 @@ import com.flowforge.workflowengine.entity.WorkflowInstance;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -61,6 +64,49 @@ public class TaskAssignmentResolver {
         } catch (IllegalArgumentException ex) {
             return TaskPriority.NORMAL;
         }
+    }
+
+    /**
+     * Resolves an ordered list of concrete approvers for multi-approver policies
+     * (ALL_APPROVERS, SEQUENTIAL, PARALLEL). Returns empty list for ANY_ONE so
+     * standard single/logical-role assignment is used.
+     */
+    public List<User> resolveApproverSequence(WorkflowInstance instance, WorkflowStep step, ServiceRequest request) {
+        ApprovalPolicy policy = step.getApprovalPolicy() == null ? ApprovalPolicy.ANY_ONE : step.getApprovalPolicy();
+        UUID orgId = instance.getOrganizationId();
+        Map<String, Object> config = workflowJsonMapper.readMap(step.getConfigJson());
+
+        Object configuredIds = config.get("approverUserIds");
+        if (configuredIds instanceof List<?> rawList && !rawList.isEmpty()) {
+            List<User> result = new ArrayList<>();
+            for (Object item : rawList) {
+                if (item == null) continue;
+                UUID uid = UUID.fromString(item.toString().trim());
+                User u = userRepository.findByIdAndOrganizationId(uid, orgId)
+                    .orElseThrow(() -> new BadRequestException("Configured approver does not belong to this organization"));
+                if (!u.isActive()) {
+                    throw new BadRequestException("Configured approver is inactive: " + u.getEmail());
+                }
+                result.add(u);
+            }
+            if (!result.isEmpty()) {
+                return result;
+            }
+        }
+
+        if (policy == ApprovalPolicy.ANY_ONE) {
+            return List.of();
+        }
+
+        AssigneeType type = step.getAssigneeType() == null ? AssigneeType.ROLE : step.getAssigneeType();
+        if (type == AssigneeType.ROLE) {
+            Role role = step.getAssigneeRole();
+            RoleName roleName = role != null ? role.getName() : RoleName.APPROVER;
+            return userRepository.findActiveUsersByOrganizationIdAndRoleName(orgId, roleName);
+        }
+
+        ResolvedAssignment single = resolve(instance, step, request);
+        return single.assignedUser() != null ? List.of(single.assignedUser()) : List.of();
     }
 
     private ResolvedAssignment resolveSpecificUser(UUID orgId, WorkflowStep step) {

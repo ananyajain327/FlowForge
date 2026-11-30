@@ -147,6 +147,10 @@ window.FlowUI = (() => {
       RUNNING: ["ff-badge-blue", "Running"],
       SUBMITTED: ["ff-badge-blue", "Submitted"],
       WAITING_FOR_APPROVAL: ["ff-badge-warning", "Waiting for Approval"],
+      INFORMATION_REQUESTED: ["ff-badge-warning", "Info Requested"],
+      SENT_BACK: ["ff-badge-warning", "Sent Back"],
+      DELEGATED: ["ff-badge-blue", "Delegated"],
+      SATISFIED: ["ff-badge-success", "Satisfied"],
       CANCELLED: ["ff-badge-neutral", "Cancelled"],
       FAILED: ["ff-badge-danger", "Failed"]
     };
