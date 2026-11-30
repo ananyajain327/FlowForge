@@ -28,7 +28,7 @@ window.FlowShell = (() => {
         { id: "workflow-templates", label: "Templates", href: "workflow-templates.html", icon: "copy" },
         { id: "requests", label: "My Requests", href: "my-requests.html", icon: "file-text" },
         { id: "tasks", label: "Task Inbox", href: "tasks.html", icon: "check-square" },
-        { id: "sla", label: "SLA Monitor", href: "module-preview.html?module=sla", icon: "clock" }
+        { id: "sla", label: "SLA Monitor", href: "sla.html", icon: "clock" }
       ]
     },
     {

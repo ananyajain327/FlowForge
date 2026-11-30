@@ -112,6 +112,35 @@
           </div>
         </div>
 
+        <!-- SLA Tracking & Escalation Card (Phase 9) -->
+        <div class="ff-card mb-4 d-none" id="ff-td-sla-card">
+          <div class="ff-card-header">
+            <h3 class="ff-card-title">SLA &amp; Escalation Status</h3>
+            <span id="ff-td-sla-badge"></span>
+          </div>
+          <div class="ff-card-body">
+            <div class="row g-3 small mb-2">
+              <div class="col-md-3">
+                <div class="text-muted">Deadline</div>
+                <div class="fw-semibold" id="ff-td-sla-due">—</div>
+              </div>
+              <div class="col-md-3">
+                <div class="text-muted">Time Elapsed</div>
+                <div class="fw-semibold" id="ff-td-sla-elapsed">—</div>
+              </div>
+              <div class="col-md-3">
+                <div class="text-muted">Time Remaining</div>
+                <div class="fw-semibold" id="ff-td-sla-remaining">—</div>
+              </div>
+              <div class="col-md-3">
+                <div class="text-muted">Escalation Level</div>
+                <div class="fw-semibold" id="ff-td-sla-esc-level">Level 0</div>
+              </div>
+            </div>
+            <div id="ff-td-sla-esc-list" class="mt-2"></div>
+          </div>
+        </div>
+
         <!-- Approval Decisions & Delegations (Phase 8) -->
         <div class="ff-card mb-4">
           <div class="ff-card-header">

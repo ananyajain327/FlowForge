@@ -504,6 +504,76 @@ window.FlowApi = (() => {
     return request(`/tasks/${encodeURIComponent(taskId)}/approval-details`, { method: "GET" });
   }
 
+  // SLA & Escalations (Phase 9)
+  function getSlaDashboard() {
+    return request("/sla/dashboard", { method: "GET" });
+  }
+
+  function listActiveSlas(params = {}) {
+    return request(`/sla/active${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function listOverdueSlas(params = {}) {
+    return request(`/sla/overdue${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function listWarningSlas(params = {}) {
+    return request(`/sla/warnings${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getTaskSla(taskId) {
+    return request(`/sla/tasks/${encodeURIComponent(taskId)}`, { method: "GET" });
+  }
+
+  function getTaskSlaHistory(taskId) {
+    return request(`/sla/tasks/${encodeURIComponent(taskId)}/history`, { method: "GET" });
+  }
+
+  function getTaskEscalations(taskId) {
+    return request(`/sla/tasks/${encodeURIComponent(taskId)}/escalations`, { method: "GET" });
+  }
+
+  function listSlaPolicies(params = {}) {
+    return request(`/sla/policies${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getSlaPolicy(id) {
+    return request(`/sla/policies/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createSlaPolicy(body) {
+    return request("/sla/policies", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateSlaPolicy(id, body) {
+    return request(`/sla/policies/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function updateSlaPolicyStatus(id, active) {
+    return request(`/sla/policies/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ active })
+    });
+  }
+
+  function deleteSlaPolicy(id) {
+    return request(`/sla/policies/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  function listEscalations(params = {}) {
+    return request(`/escalations${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getEscalationHistory(params = {}) {
+    return request(`/escalations/history${buildQueryString(params)}`, { method: "GET" });
+  }
+
   return {
     ApiError,
     request,
@@ -584,6 +654,21 @@ window.FlowApi = (() => {
     resubmitRequest,
     getRequestApprovalHistory,
     getRequestRevisions,
-    getTaskApprovalDetails
+    getTaskApprovalDetails,
+    getSlaDashboard,
+    listActiveSlas,
+    listOverdueSlas,
+    listWarningSlas,
+    getTaskSla,
+    getTaskSlaHistory,
+    getTaskEscalations,
+    listSlaPolicies,
+    getSlaPolicy,
+    createSlaPolicy,
+    updateSlaPolicy,
+    updateSlaPolicyStatus,
+    deleteSlaPolicy,
+    listEscalations,
+    getEscalationHistory
   };
 })();

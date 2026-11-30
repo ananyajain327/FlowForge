@@ -140,6 +140,8 @@ window.FlowUI = (() => {
       PENDING: ["ff-badge-warning", "Pending"],
       CHANGES_REQUESTED: ["ff-badge-warning", "Changes Requested"],
       OVERDUE: ["ff-badge-danger", "Overdue"],
+      WARNING: ["ff-badge-warning", "Warning"],
+      PAUSED: ["ff-badge-neutral", "Paused"],
       REJECTED: ["ff-badge-danger", "Rejected"],
       DRAFT: ["ff-badge-neutral", "Draft"],
       PUBLISHED: ["ff-badge-success", "Published"],

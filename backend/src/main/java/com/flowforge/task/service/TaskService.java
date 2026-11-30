@@ -11,6 +11,7 @@ import com.flowforge.request.dto.CommentResponseDto;
 import com.flowforge.request.entity.ServiceRequest;
 import com.flowforge.request.service.SequenceGeneratorService;
 import com.flowforge.security.CustomUserDetails;
+import com.flowforge.sla.service.SlaLifecycleService;
 import com.flowforge.task.TaskPriority;
 import com.flowforge.task.TaskStatus;
 import com.flowforge.task.TaskType;
@@ -75,6 +76,7 @@ public class TaskService {
     private final UserRepository userRepository;
     private final SequenceGeneratorService sequenceGenerator;
     private final TaskAssignmentResolver assignmentResolver;
+    private final SlaLifecycleService slaLifecycleService;
 
     /**
      * Generates a task when a workflow instance reaches an APPROVAL step.
@@ -133,6 +135,7 @@ public class TaskService {
 
         recordActivity(task, instance.getInitiatedBy(), "TASK_CREATED",
             "Task " + task.getTaskNumber() + " created for step '" + step.getName() + "'");
+        slaLifecycleService.startSlaForTask(task);
     }
 
     @Transactional
@@ -171,6 +174,7 @@ public class TaskService {
             "INITIAL_POLICY_STEP_" + sequenceIndex, "Generated at step: " + step.getName(), now);
         recordActivity(task, instance.getInitiatedBy(), "TASK_CREATED",
             "Task " + task.getTaskNumber() + " assigned to " + approver.getFullName());
+        slaLifecycleService.startSlaForTask(task);
         return task;
     }
 
@@ -232,6 +236,7 @@ public class TaskService {
             taskRepository.save(task);
             recordActivity(task, actor, "TASK_CANCELLED",
                 reason != null ? reason : "Workflow instance was cancelled");
+            slaLifecycleService.cancelSlaForTask(task, reason);
         }
     }
 
@@ -427,6 +432,7 @@ public class TaskService {
             default -> throw new BadRequestException("Unsupported assignment action: " + action);
         }
 
+        slaLifecycleService.updateAssignedUser(task);
         return getTask(principal, taskId);
     }
 

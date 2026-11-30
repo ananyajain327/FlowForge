@@ -153,12 +153,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     showAlert("");
     try {
-      const [res, appRes] = await Promise.all([
+      const [res, appRes, slaRes, escRes] = await Promise.all([
         window.FlowApi.getTask(taskId),
-        window.FlowApi.getTaskApprovalDetails(taskId).catch(() => null)
+        window.FlowApi.getTaskApprovalDetails(taskId).catch(() => null),
+        window.FlowApi.getTaskSla(taskId).catch(() => null),
+        window.FlowApi.getTaskEscalations(taskId).catch(() => null)
       ]);
       const t = res.data;
       const app = appRes?.data || null;
+      const sla = slaRes?.data || null;
+      const escalations = escRes?.data || [];
 
       const hintEl = document.getElementById("ff-td-action-hint");
       if (hintEl && app) {
@@ -436,6 +440,41 @@ document.addEventListener("DOMContentLoaded", () => {
             window.FlowUI.toast(err.message || "Could not load users.", "danger");
           }
         };
+      }
+
+      // Phase 9 SLA Status Card
+      const slaCard = document.getElementById("ff-td-sla-card");
+      if (slaCard && sla) {
+        slaCard.classList.remove("d-none");
+        const formatSec = (s) => {
+          const abs = Math.abs(s || 0);
+          const h = Math.floor(abs / 3600);
+          const m = Math.floor((abs % 3600) / 60);
+          return h > 0 ? `${h}h ${m}m` : `${m}m`;
+        };
+        document.getElementById("ff-td-sla-badge").innerHTML = statusBadge(sla.status);
+        document.getElementById("ff-td-sla-due").textContent = formatDate(sla.dueAt);
+        document.getElementById("ff-td-sla-elapsed").textContent = formatSec(sla.elapsedSeconds);
+        const remEl = document.getElementById("ff-td-sla-remaining");
+        if (sla.status === "COMPLETED") {
+          remEl.textContent = sla.withinSla ? "Completed within SLA" : "Completed (Breached)";
+        } else if (sla.status === "PAUSED") {
+          remEl.textContent = "Paused awaiting information";
+        } else {
+          remEl.textContent = sla.remainingSeconds < 0
+            ? `Overdue by ${formatSec(sla.remainingSeconds)}`
+            : `${formatSec(sla.remainingSeconds)} remaining`;
+          remEl.classList.toggle("text-danger", sla.remainingSeconds < 0);
+        }
+        document.getElementById("ff-td-sla-esc-level").textContent = `Level ${sla.currentEscalationLevel}`;
+        const escHost = document.getElementById("ff-td-sla-esc-list");
+        if (escHost) {
+          escHost.innerHTML = escalations.length === 0
+            ? ""
+            : escalations
+                .map((e) => `<div class="small text-danger">• Level ${escapeHtml(e.escalationLevel)} (${escapeHtml(e.targetType)}): ${escapeHtml(e.notes)} — ${escapeHtml(formatDate(e.escalatedAt))}</div>`)
+                .join("");
+        }
       }
 
       // Render decisions & delegations

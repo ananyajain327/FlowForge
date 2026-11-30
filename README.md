@@ -51,6 +51,7 @@ For full details, see:
 - [Workflow Execution Engine Guide](docs/workflow-execution-engine.md)
 - [Request Management & Task Inbox Guide](docs/request-task-management.md)
 - [Approval Engine & Decision Processing Guide](docs/approval-engine.md)
+- [SLA Management & Escalation Engine Guide](docs/sla-engine.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -104,7 +105,7 @@ FlowForge/
 - [x] **Phase 6**: Workflow execution engine (`V5` schema, state machine, condition evaluator, `/api/v1/workflow-instances/*`, My Requests UI)
 - [x] **Phase 7**: Request & task management (`V6` schema, request drafts & submission, concurrency-safe numbering, task inbox, claiming/reassignment, comments, live dashboard stats)
 - [x] **Phase 8**: Approval engine (`V7` schema, `ANY_ONE`/`ALL_APPROVERS`/`SEQUENTIAL`/`PARALLEL` policies, approve/reject/send-back/delegate/request-info, resubmission & revisions, workflow advancement)
-- [ ] **Phase 9**: SLA engine, reminders & escalation
+- [x] **Phase 9**: SLA engine, reminders & escalation (`V8` schema, SLA policies & priority overrides, pause/resume, Spring Scheduler, multi-level escalations, SLA Monitor & Overdue UI)
 - [ ] **Phase 10**: Notifications (in-app & email) & audit logs
 - [ ] **Phase 11**: Analytics & reporting dashboards
 - [ ] **Phase 12**: AI workflow copilot

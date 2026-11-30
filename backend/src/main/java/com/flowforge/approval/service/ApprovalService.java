@@ -30,6 +30,7 @@ import com.flowforge.request.entity.ServiceRequest;
 import com.flowforge.request.repository.RequestActivityRepository;
 import com.flowforge.request.repository.ServiceRequestRepository;
 import com.flowforge.security.CustomUserDetails;
+import com.flowforge.sla.service.SlaLifecycleService;
 import com.flowforge.task.TaskStatus;
 import com.flowforge.task.TaskType;
 import com.flowforge.task.entity.TaskActivity;
@@ -84,6 +85,7 @@ public class ApprovalService {
     private final UserRepository userRepository;
     private final WorkflowExecutionService workflowExecutionService;
     private final TaskService taskService;
+    private final SlaLifecycleService slaLifecycleService;
     private final WorkflowJsonMapper workflowJsonMapper;
 
     @Transactional
@@ -102,6 +104,7 @@ public class ApprovalService {
         task.setStatus(TaskStatus.COMPLETED);
         task.setCompletedAt(now);
         taskRepository.save(task);
+        slaLifecycleService.completeSlaForTask(task);
 
         recordTaskActivity(task, actor, "TASK_APPROVED",
             req != null && req.comments() != null ? "Approved: " + req.comments() : "Approved by " + actor.getFullName());
@@ -166,6 +169,7 @@ public class ApprovalService {
         task.setStatus(TaskStatus.COMPLETED);
         task.setCompletedAt(now);
         taskRepository.save(task);
+        slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_REJECTED", "Rejected: " + req.reason());
 
         approvalRecordRepository.save(buildRecord(
@@ -208,6 +212,7 @@ public class ApprovalService {
         task.setStatus(TaskStatus.COMPLETED);
         task.setCompletedAt(now);
         taskRepository.save(task);
+        slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_SENT_BACK", "Sent back: " + req.reason());
 
         approvalRecordRepository.save(buildRecord(
@@ -277,6 +282,7 @@ public class ApprovalService {
         task.setAssignedUser(target);
         task.setAssignedAt(now);
         taskRepository.save(task);
+        slaLifecycleService.updateAssignedUser(task);
 
         ApprovalDelegation del = new ApprovalDelegation();
         del.setOrganizationId(orgId);
@@ -330,6 +336,7 @@ public class ApprovalService {
         policyExecutionRepository.save(policyExec);
 
         recordTaskActivity(task, actor, "INFORMATION_REQUESTED", "Requested info: " + req.reason());
+        slaLifecycleService.pauseSlaForInstance(instance.getId(), req.reason());
         workflowExecutionService.recordApprovalLifecycleEvent(
             instance.getId(), ExecutionEventType.INFORMATION_REQUESTED, step, actor,
             "Information requested by " + actor.getFullName() + ": " + req.reason());
@@ -388,6 +395,10 @@ public class ApprovalService {
             dto != null && dto.notes() != null ? dto.notes() : "Resubmitted by requester");
 
         taskService.completeOpenActionRequiredTasks(instance.getId(), actor);
+
+        if (!wasSentBack) {
+            slaLifecycleService.resumeSlaForInstance(instance.getId());
+        }
 
         if (!wasSentBack && instance.getCurrentStep() != null) {
             policyExecutionRepository
