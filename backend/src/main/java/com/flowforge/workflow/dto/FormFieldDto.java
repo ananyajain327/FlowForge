@@ -48,8 +48,8 @@ public record FormFieldDto(
         placeholder = trimToNull(placeholder);
         defaultValue = trimToNull(defaultValue);
         options = options == null ? List.of() : options.stream()
-            .filter(opt -> opt != null && !opt.trim().isEmpty())
-            .map(String::trim)
+            .map(FormFieldDto::trimToNull)
+            .filter(opt -> opt != null)
             .toList();
     }
 

@@ -21,6 +21,7 @@ import com.flowforge.workflow.dto.UpdateWorkflowStatusRequest;
 import com.flowforge.workflow.dto.WorkflowRequest;
 import com.flowforge.workflow.dto.WorkflowStepDto;
 import com.flowforge.workflow.dto.WorkflowTransitionDto;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,8 +35,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -104,9 +107,9 @@ class WorkflowBuilderIntegrationTest {
             .andExpect(jsonPath("$.data.code").value("PURCHASE_V1"))
             .andExpect(jsonPath("$.data.status").value("DRAFT"))
             .andExpect(jsonPath("$.data.currentVersionNumber").value(1))
-            .andExpect(jsonPath("$.data.activeVersion.steps", hasSize(5)))
-            .andExpect(jsonPath("$.data.activeVersion.transitions", hasSize(5)))
-            .andExpect(jsonPath("$.data.activeVersion.form.fields", hasSize(3)))
+            .andExpect(jsonPath("$.data.activeVersion.steps", nnHasSize(5)))
+            .andExpect(jsonPath("$.data.activeVersion.transitions", nnHasSize(5)))
+            .andExpect(jsonPath("$.data.activeVersion.form.fields", nnHasSize(3)))
             .andReturn();
 
         String purchaseId = readDataField(createResult, "id");
@@ -144,7 +147,7 @@ class WorkflowBuilderIntegrationTest {
             .andExpect(jsonPath("$.data.totalWorkflows").value(2))
             .andExpect(jsonPath("$.data.draftWorkflows").value(2))
             .andExpect(jsonPath("$.data.publishedWorkflows").value(0))
-            .andExpect(jsonPath("$.data.categories", hasItem("Procurement")));
+            .andExpect(jsonPath("$.data.categories", nnHasItem("Procurement")));
 
         // Delete draft deletes cleanly
         mockMvc.perform(delete("/api/v1/workflows/{id}", purchaseId)
@@ -237,15 +240,15 @@ class WorkflowBuilderIntegrationTest {
                 .header("Authorization", "Bearer " + acmeAdminToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.valid").value(false))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("SLA_REMINDER_INVALID")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("FIELD_MIN_MAX_INVALID")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("FIELD_OPTIONS_REQUIRED")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("UNSAFE_CONDITION_EXPRESSION")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("CONDITION_FIELD_UNKNOWN")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("CONDITION_BRANCHES_REQUIRED")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("APPROVAL_OUTGOING_REQUIRED")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("ORPHANED_STEP")))
-            .andExpect(jsonPath("$.data.errors[*].code", hasItem("CIRCULAR_LOOP_DETECTED")));
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("SLA_REMINDER_INVALID")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("FIELD_MIN_MAX_INVALID")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("FIELD_OPTIONS_REQUIRED")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("UNSAFE_CONDITION_EXPRESSION")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("CONDITION_FIELD_UNKNOWN")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("CONDITION_BRANCHES_REQUIRED")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("APPROVAL_OUTGOING_REQUIRED")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("ORPHANED_STEP")))
+            .andExpect(jsonPath("$.data.errors[*].code", nnHasItem("CIRCULAR_LOOP_DETECTED")));
 
         // Publishing invalid workflow is blocked with 400 WORKFLOW_VALIDATION_FAILED
         mockMvc.perform(post("/api/v1/workflows/{id}/publish", brokenId)
@@ -322,18 +325,18 @@ class WorkflowBuilderIntegrationTest {
             .andExpect(jsonPath("$.data.status").value("PUBLISHED"))
             .andExpect(jsonPath("$.data.activeVersion.versionNumber").value(2))
             .andExpect(jsonPath("$.data.activeVersion.status").value("DRAFT"))
-            .andExpect(jsonPath("$.data.activeVersion.steps", hasSize(4)));
+            .andExpect(jsonPath("$.data.activeVersion.steps", nnHasSize(4)));
 
         // Version history shows v2 DRAFT and immutable v1 PUBLISHED
         mockMvc.perform(get("/api/v1/workflows/{id}/versions", workflowId)
                 .header("Authorization", "Bearer " + acmeAdminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data", hasSize(2)))
+            .andExpect(jsonPath("$.data", nnHasSize(2)))
             .andExpect(jsonPath("$.data[0].versionNumber").value(2))
             .andExpect(jsonPath("$.data[0].status").value("DRAFT"))
             .andExpect(jsonPath("$.data[1].versionNumber").value(1))
             .andExpect(jsonPath("$.data[1].status").value("PUBLISHED"))
-            .andExpect(jsonPath("$.data[1].steps", hasSize(3)));
+            .andExpect(jsonPath("$.data[1].steps", nnHasSize(3)));
 
         // Publishing v2 marks v1 ARCHIVED and v2 PUBLISHED
         mockMvc.perform(post("/api/v1/workflows/{id}/publish", workflowId)
@@ -353,7 +356,7 @@ class WorkflowBuilderIntegrationTest {
         mockMvc.perform(post("/api/v1/workflows/{id}/duplicate", workflowId)
                 .header("Authorization", "Bearer " + acmeAdminToken))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.name").value(containsString("Copy")))
+            .andExpect(jsonPath("$.data.name").value(nnContains("Copy")))
             .andExpect(jsonPath("$.data.status").value("DRAFT"))
             .andExpect(jsonPath("$.data.currentVersionNumber").value(1));
 
@@ -378,8 +381,8 @@ class WorkflowBuilderIntegrationTest {
         MvcResult templatesRes = mockMvc.perform(get("/api/v1/workflow-templates")
                 .header("Authorization", "Bearer " + acmeRequesterToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data", hasSize(greaterThanOrEqualTo(6))))
-            .andExpect(jsonPath("$.data[*].code", hasItem("TPL_LEAVE_APPROVAL")))
+            .andExpect(jsonPath("$.data", nnHasMinSize(6)))
+            .andExpect(jsonPath("$.data[*].code", nnHasItem("TPL_LEAVE_APPROVAL")))
             .andReturn();
 
         JsonNode templates = objectMapper.readTree(templatesRes.getResponse().getContentAsString()).path("data");
@@ -590,6 +593,26 @@ class WorkflowBuilderIntegrationTest {
                 .asText()
         );
         return NullSafe.uuid(id).toString();
+    }
+
+    @SuppressWarnings("null")
+    private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
+        return Objects.requireNonNull(hasSize(size));
+    }
+
+    @SuppressWarnings("null")
+    private static @NonNull Matcher<Collection<?>> nnHasMinSize(int minSize) {
+        return Objects.requireNonNull(hasSize(greaterThanOrEqualTo(minSize)));
+    }
+
+    @SuppressWarnings("null")
+    private static @NonNull Matcher<Iterable<? super String>> nnHasItem(String item) {
+        return Objects.requireNonNull(hasItem(item));
+    }
+
+    @SuppressWarnings("null")
+    private static @NonNull Matcher<String> nnContains(String substring) {
+        return Objects.requireNonNull(containsString(substring));
     }
 
     @SuppressWarnings("null")
