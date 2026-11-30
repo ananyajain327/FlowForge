@@ -30,15 +30,15 @@ public final class PaginationUtils {
         int safePage = Math.max(0, page);
         int safeSize = size <= 0 ? DEFAULT_PAGE_SIZE : Math.min(size, MAX_PAGE_SIZE);
 
-        String resolvedSortField = NullSafe.nonNull(
+        String resolvedSortField = NullSafe.text(
             allowedSortFields.getOrDefault(sortBy == null ? "" : sortBy.trim(), defaultSortField)
         );
         Sort.Direction direction = "desc".equalsIgnoreCase(sortDir)
             ? Sort.Direction.DESC
             : ("asc".equalsIgnoreCase(sortDir) ? Sort.Direction.ASC : defaultDirection);
 
-        return NullSafe.nonNull(
-            PageRequest.of(safePage, safeSize, Sort.by(NullSafe.nonNull(direction), resolvedSortField))
+        return NullSafe.pageable(
+            PageRequest.of(safePage, safeSize, Sort.by(NullSafe.direction(direction), resolvedSortField))
         );
     }
 

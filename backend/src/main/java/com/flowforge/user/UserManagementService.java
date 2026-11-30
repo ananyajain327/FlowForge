@@ -20,6 +20,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.lang.NonNull;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,7 +83,7 @@ public class UserManagementService {
                 throw new AccessDeniedException("You do not have permission to view users in this department");
             }
             if (managerDepartmentIds.isEmpty()) {
-                return PageResponse.from(Page.empty(NullSafe.nonNull(pageable)));
+                return PageResponse.from(Page.empty(NullSafe.pageable(pageable)));
             }
             allowedDepartments = managerDepartmentIds;
         }
@@ -99,7 +100,7 @@ public class UserManagementService {
         );
 
         if (idPage.isEmpty()) {
-            return PageResponse.from(Page.empty(NullSafe.nonNull(pageable)));
+            return PageResponse.from(Page.empty(NullSafe.pageable(pageable)));
         }
 
         List<User> loadedUsers = userRepository.findAllByIdInWithDetails(idPage.getContent());
@@ -115,8 +116,8 @@ public class UserManagementService {
             .toList();
 
         Page<UserResponse> responsePage = new PageImpl<>(
-            NullSafe.nonNull(orderedItems),
-            NullSafe.nonNull(pageable),
+            nonNullUsers(orderedItems),
+            NullSafe.pageable(pageable),
             idPage.getTotalElements()
         );
         return PageResponse.from(responsePage);
@@ -261,6 +262,13 @@ public class UserManagementService {
             permitted.add(principal.getDepartmentId());
         }
         return permitted;
+    }
+
+    private static @NonNull List<UserResponse> nonNullUsers(List<UserResponse> users) {
+        if (users == null) {
+            throw new IllegalArgumentException("Expected non-null user list");
+        }
+        return users;
     }
 
     private static boolean isAdmin(CustomUserDetails principal) {

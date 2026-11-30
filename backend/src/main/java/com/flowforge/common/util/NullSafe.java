@@ -1,19 +1,44 @@
 package com.flowforge.common.util;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.lang.NonNull;
 
-import java.util.Objects;
+import java.util.UUID;
 
 /**
- * Null-safety bridge for Spring @NonNull APIs under strict IDE static null analysis.
+ * Flow-checked null-safety helpers for Spring @NonNull APIs under strict IDE static null analysis.
  */
 public final class NullSafe {
 
     private NullSafe() {
     }
 
-    @SuppressWarnings("null")
-    public static @NonNull <T> T nonNull(T value) {
-        return Objects.requireNonNull(value, "Expected non-null value");
+    public static @NonNull UUID uuid(UUID value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Expected non-null UUID");
+        }
+        return value;
+    }
+
+    public static @NonNull Pageable pageable(Pageable value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Expected non-null Pageable");
+        }
+        return value;
+    }
+
+    public static @NonNull Sort.Direction direction(Sort.Direction value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Expected non-null Sort.Direction");
+        }
+        return value;
+    }
+
+    public static @NonNull String text(String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Expected non-null String");
+        }
+        return value;
     }
 }

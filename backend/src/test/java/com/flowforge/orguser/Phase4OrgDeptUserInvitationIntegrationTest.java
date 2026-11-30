@@ -229,7 +229,7 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
             .andExpect(status().isCreated());
 
         // Assign user to department and verify stats + search + pagination
-        Department deptEntity = departmentRepository.findById(NullSafe.nonNull(UUID.fromString(deptId))).orElseThrow();
+        Department deptEntity = departmentRepository.findById(NullSafe.uuid(UUID.fromString(deptId))).orElseThrow();
         requesterA.setDepartment(deptEntity);
         userRepository.saveAndFlush(requesterA);
 

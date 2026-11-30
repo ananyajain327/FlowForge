@@ -87,7 +87,7 @@ public class InvitationService {
             );
         }
 
-        Organization organization = organizationRepository.findById(NullSafe.nonNull(organizationId))
+        Organization organization = organizationRepository.findById(NullSafe.uuid(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         if (organization.getStatus() != OrganizationStatus.ACTIVE) {
             throw new BadRequestException("Cannot create invitations for a suspended organization");

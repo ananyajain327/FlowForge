@@ -60,7 +60,7 @@ public class DepartmentService {
         String code = resolveCodeForCreate(organizationId, request.code(), request.name());
         User manager = resolveManager(organizationId, request.managerUserId());
 
-        Organization organization = organizationRepository.findById(NullSafe.nonNull(organizationId))
+        Organization organization = organizationRepository.findById(NullSafe.uuid(organizationId))
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
         Department department = new Department();
