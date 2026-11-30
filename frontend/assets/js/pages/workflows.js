@@ -114,6 +114,84 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  function collectDynamicFormValues(containerEl, formDef) {
+    const formData = {};
+    const fields = formDef?.fields || [];
+    for (const field of fields) {
+      const key = field.fieldKey;
+      if (field.fieldType === "CHECKBOX") {
+        const input = containerEl.querySelector(`input[name="${CSS.escape(key)}"]`);
+        formData[key] = input ? Boolean(input.checked) : false;
+      } else if (field.fieldType === "RADIO") {
+        const checked = containerEl.querySelector(`input[name="${CSS.escape(key)}"]:checked`);
+        formData[key] = checked ? checked.value : null;
+      } else if (field.fieldType === "FILE") {
+        const input = containerEl.querySelector(`input[name="${CSS.escape(key)}"]`);
+        formData[key] = input?.files?.[0]?.name || null;
+      } else {
+        const input = containerEl.querySelector(`[name="${CSS.escape(key)}"]`);
+        const raw = input ? input.value : "";
+        formData[key] = raw === "" ? null : raw;
+      }
+    }
+    return formData;
+  }
+
+  async function openStartWorkflowModal(workflowId, workflowName) {
+    try {
+      const res = await window.FlowApi.getWorkflow(workflowId);
+      const wf = res.data;
+      const formDef = wf.activeVersion?.form || null;
+
+      window.FlowUI.openModal({
+        title: `Start Workflow: ${workflowName || wf.name}`,
+        bodyHtml: `
+          <div id="ff-start-wf-form-host">
+            <div class="text-muted small">Loading request form...</div>
+          </div>
+        `,
+        confirmLabel: "Submit Request",
+        onConfirm: async (modal) => {
+          const host = document.getElementById("ff-start-wf-form-host");
+          const dynForm = host?.querySelector(".ff-dynamic-rendered-form");
+          if (dynForm) {
+            dynForm.classList.add("was-validated");
+            if (!dynForm.checkValidity()) {
+              window.FlowUI.toast("Please fill in all required fields.", "warning");
+              return;
+            }
+          }
+          const formData = collectDynamicFormValues(host, formDef);
+          const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `ff-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+          try {
+            const created = await window.FlowApi.startWorkflowInstance({
+              workflowId: wf.id,
+              formData,
+              idempotencyKey
+            });
+            modal.hide();
+            window.FlowUI.toast("Workflow instance started.", "success");
+            window.location.href = `request-detail.html?id=${encodeURIComponent(created.data.id)}`;
+          } catch (err) {
+            window.FlowUI.toast(err.message || "Failed to start workflow.", "danger");
+          }
+        }
+      });
+
+      const host = document.getElementById("ff-start-wf-form-host");
+      if (formDef && formDef.fields && formDef.fields.length > 0 && window.FlowFormRenderer) {
+        window.FlowFormRenderer.renderForm(host, formDef, { previewMode: false });
+      } else {
+        host.innerHTML = `<p class="text-secondary small mb-0">This workflow has no input form fields. Click <strong>Submit Request</strong> to start it immediately.</p>`;
+      }
+    } catch (err) {
+      window.FlowUI.toast(err.message || "Could not load workflow form.", "danger");
+    }
+  }
+
   async function loadDashboard() {
     if (!isAdmin && !isManager) return;
     document.getElementById("ff-wf-dashboard")?.classList.remove("d-none");
@@ -220,6 +298,11 @@ document.addEventListener("DOMContentLoaded", () => {
           <td class="small text-secondary text-nowrap">${escapeHtml(formatDate(wf.updatedAt))}</td>
           <td>
             <div class="d-flex flex-wrap gap-1">
+              ${
+                wf.status === "PUBLISHED"
+                  ? `<button type="button" class="ff-btn ff-btn-primary ff-btn-sm ff-wf-start" data-id="${escapeHtml(wf.id)}" data-name="${escapeHtml(wf.name)}">Start Request</button>`
+                  : ""
+              }
               <a href="workflow-builder.html?id=${encodeURIComponent(wf.id)}" class="ff-btn ff-btn-outline ff-btn-sm">${isAdmin ? "Configure" : "Inspect"}</a>
               ${
                 isAdmin
@@ -227,7 +310,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-wf-duplicate" data-id="${escapeHtml(wf.id)}">Duplicate</button>
                 ${
                   wf.status !== "ARCHIVED"
-                    ? `<button type="button" class="ff-btn ff-btn-primary ff-btn-sm ff-wf-publish" data-id="${escapeHtml(wf.id)}" data-name="${escapeHtml(wf.name)}">Publish</button>`
+                    ? `<button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-wf-publish" data-id="${escapeHtml(wf.id)}" data-name="${escapeHtml(wf.name)}">Publish</button>`
                     : ""
                 }
                 ${archiveBtn}
@@ -240,6 +323,10 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
       })
       .join("");
+
+    tbody.querySelectorAll(".ff-wf-start").forEach((btn) => {
+      btn.addEventListener("click", () => openStartWorkflowModal(btn.dataset.id, btn.dataset.name));
+    });
 
     tbody.querySelectorAll(".ff-wf-duplicate").forEach((btn) => {
       btn.addEventListener("click", async () => {

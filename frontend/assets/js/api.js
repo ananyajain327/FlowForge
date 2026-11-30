@@ -307,6 +307,43 @@ window.FlowApi = (() => {
     return request(`/workflows/from-template/${encodeURIComponent(templateId)}`, { method: "POST" });
   }
 
+  // Workflow Execution Engine (Phase 6)
+  function startWorkflowInstance(body) {
+    return request("/workflow-instances", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function listWorkflowInstances(params = {}) {
+    return request(`/workflow-instances${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getWorkflowInstance(id) {
+    return request(`/workflow-instances/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function getWorkflowInstanceHistory(id) {
+    return request(`/workflow-instances/${encodeURIComponent(id)}/history`, { method: "GET" });
+  }
+
+  function getWorkflowInstanceCurrentStep(id) {
+    return request(`/workflow-instances/${encodeURIComponent(id)}/current-step`, { method: "GET" });
+  }
+
+  function cancelWorkflowInstance(id, reason = null) {
+    return request(`/workflow-instances/${encodeURIComponent(id)}/cancel`, {
+      method: "POST",
+      body: JSON.stringify({ reason })
+    });
+  }
+
+  function listInstancesForWorkflow(workflowId, params = {}) {
+    return request(`/workflows/${encodeURIComponent(workflowId)}/instances${buildQueryString(params)}`, {
+      method: "GET"
+    });
+  }
+
   return {
     ApiError,
     request,
@@ -352,6 +389,13 @@ window.FlowApi = (() => {
     listWorkflowVersions,
     listWorkflowTemplates,
     getWorkflowTemplate,
-    createWorkflowFromTemplate
+    createWorkflowFromTemplate,
+    startWorkflowInstance,
+    listWorkflowInstances,
+    getWorkflowInstance,
+    getWorkflowInstanceHistory,
+    getWorkflowInstanceCurrentStep,
+    cancelWorkflowInstance,
+    listInstancesForWorkflow
   };
 })();

@@ -1,0 +1,12 @@
+package com.flowforge.workflowengine;
+
+public enum ExecutionEventType {
+    WORKFLOW_STARTED,
+    STEP_ENTERED,
+    CONDITION_EVALUATED,
+    TRANSITION_EXECUTED,
+    APPROVAL_REQUIRED,
+    WORKFLOW_COMPLETED,
+    WORKFLOW_FAILED,
+    WORKFLOW_CANCELLED
+}

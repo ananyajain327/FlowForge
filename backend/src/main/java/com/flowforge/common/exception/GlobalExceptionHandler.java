@@ -3,6 +3,10 @@ package com.flowforge.common.exception;
 import com.flowforge.common.response.ApiResponse;
 import com.flowforge.workflow.WorkflowValidationException;
 import com.flowforge.workflow.dto.WorkflowValidationResponse;
+import com.flowforge.workflowengine.exception.ConditionEvaluationException;
+import com.flowforge.workflowengine.exception.InvalidTransitionException;
+import com.flowforge.workflowengine.exception.MaxTransitionsExceededException;
+import com.flowforge.workflowengine.exception.WorkflowInstanceConflictException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -60,6 +64,30 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleConflict(ConflictException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(ApiResponse.error(ex.getMessage(), "CONFLICT"));
+    }
+
+    @ExceptionHandler(WorkflowInstanceConflictException.class)
+    public ResponseEntity<ApiResponse<Void>> handleWorkflowInstanceConflict(WorkflowInstanceConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.error(ex.getMessage(), "WORKFLOW_INSTANCE_CONFLICT"));
+    }
+
+    @ExceptionHandler(ConditionEvaluationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConditionEvaluation(ConditionEvaluationException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error(ex.getMessage(), "CONDITION_EVALUATION_ERROR"));
+    }
+
+    @ExceptionHandler(InvalidTransitionException.class)
+    public ResponseEntity<ApiResponse<Void>> handleInvalidTransition(InvalidTransitionException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error(ex.getMessage(), "INVALID_TRANSITION"));
+    }
+
+    @ExceptionHandler(MaxTransitionsExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxTransitions(MaxTransitionsExceededException ex) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+            .body(ApiResponse.error(ex.getMessage(), "MAX_TRANSITIONS_EXCEEDED"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

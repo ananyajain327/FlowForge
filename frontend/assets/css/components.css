@@ -635,3 +635,66 @@
   background-color: #f0fdfa;
 }
 
+
+
+/* =============================================================================
+   Phase 6 — Execution Timeline
+   ============================================================================= */
+.ff-timeline {
+  position: relative;
+  padding-left: 1.5rem;
+}
+
+.ff-timeline::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background-color: var(--ff-border);
+}
+
+.ff-timeline-item {
+  position: relative;
+  padding-bottom: 1.15rem;
+}
+
+.ff-timeline-item:last-child {
+  padding-bottom: 0;
+}
+
+.ff-timeline-dot {
+  position: absolute;
+  left: -1.5rem;
+  top: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  background-color: var(--ff-primary);
+  box-shadow: 0 0 0 2px var(--ff-border);
+}
+
+.ff-timeline-dot--info {
+  background-color: #0284c7;
+}
+
+.ff-timeline-dot--success {
+  background-color: #16a34a;
+}
+
+.ff-timeline-dot--warning {
+  background-color: #d97706;
+}
+
+.ff-timeline-dot--danger {
+  background-color: #dc2626;
+}
+
+.ff-timeline-content {
+  background-color: #f8fafc;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius-sm);
+  padding: 0.65rem 0.85rem;
+}
