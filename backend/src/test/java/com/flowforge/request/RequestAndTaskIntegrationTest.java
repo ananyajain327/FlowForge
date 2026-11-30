@@ -103,12 +103,12 @@ class RequestAndTaskIntegrationTest {
         engDept.setName("Engineering");
         engDept.setCode("ENG");
         engDept.setStatus(DepartmentStatus.ACTIVE);
-        engDept = departmentRepository.save(engDept);
+        engDept = departmentRepository.save(Objects.requireNonNull(engDept));
 
         createUser(acmeOrg, engDept, "Acme Admin", "admin@acme-p7.test", RoleName.ADMIN, true);
         acmeManager = createUser(acmeOrg, engDept, "Acme Manager", "manager@acme-p7.test", RoleName.MANAGER, true);
         engDept.setManager(acmeManager);
-        departmentRepository.save(engDept);
+        departmentRepository.save(Objects.requireNonNull(engDept));
 
         acmeApprover = createUser(acmeOrg, engDept, "Acme Approver", "approver@acme-p7.test", RoleName.APPROVER, true);
         createUser(acmeOrg, engDept, "Acme Requester", "requester@acme-p7.test", RoleName.REQUESTER, true);
@@ -468,11 +468,11 @@ class RequestAndTaskIntegrationTest {
         return objectMapper.writeValueAsString(value);
     }
 
-    private static Matcher<Collection<?>> nnHasSize(int size) {
+    private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
         return Objects.requireNonNull(hasSize(size));
     }
 
-    private static Matcher<String> nnStartsWith(String prefix) {
+    private static @NonNull Matcher<String> nnStartsWith(String prefix) {
         return Objects.requireNonNull(startsWith(prefix));
     }
 }

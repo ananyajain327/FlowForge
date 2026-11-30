@@ -105,7 +105,7 @@ class ApprovalEngineIntegrationTest {
         engDept.setName("Engineering");
         engDept.setCode("ENG");
         engDept.setStatus(DepartmentStatus.ACTIVE);
-        engDept = departmentRepository.save(engDept);
+        engDept = departmentRepository.save(Objects.requireNonNull(engDept));
 
         createUser(acmeOrg, engDept, "Acme Admin", "admin@acme-p8.test", RoleName.ADMIN, true);
         createUser(acmeOrg, engDept, "Acme Manager", "manager@acme-p8.test", RoleName.MANAGER, true);
@@ -611,7 +611,7 @@ class ApprovalEngineIntegrationTest {
         return objectMapper.writeValueAsString(value);
     }
 
-    private static Matcher<Collection<?>> nnHasSize(int size) {
+    private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
         return Objects.requireNonNull(hasSize(size));
     }
 }

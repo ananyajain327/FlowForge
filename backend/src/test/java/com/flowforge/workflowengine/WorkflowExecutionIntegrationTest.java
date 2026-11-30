@@ -515,11 +515,11 @@ class WorkflowExecutionIntegrationTest {
         return objectMapper.writeValueAsString(value);
     }
 
-    private static Matcher<Collection<?>> nnHasSize(int size) {
+    private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
         return Objects.requireNonNull(hasSize(size));
     }
 
-    private static <T> Matcher<Iterable<? super T>> nnHasItem(T item) {
+    private static <T> @NonNull Matcher<Iterable<? super T>> nnHasItem(T item) {
         return Objects.requireNonNull(hasItem(item));
     }
 }

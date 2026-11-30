@@ -1,6 +1,5 @@
 package com.flowforge.workflowengine.transition;
 
-import com.flowforge.workflow.TransitionRouteType;
 import com.flowforge.workflow.WorkflowStep;
 import com.flowforge.workflow.WorkflowTransition;
 import com.flowforge.workflow.WorkflowTransitionRepository;

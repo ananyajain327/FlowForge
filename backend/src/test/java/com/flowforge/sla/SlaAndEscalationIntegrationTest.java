@@ -118,12 +118,12 @@ class SlaAndEscalationIntegrationTest {
         engDept.setName("Engineering");
         engDept.setCode("ENG");
         engDept.setStatus(DepartmentStatus.ACTIVE);
-        engDept = departmentRepository.save(engDept);
+        engDept = departmentRepository.save(Objects.requireNonNull(engDept));
 
         acmeAdmin = createUser(acmeOrg, engDept, "Acme Admin", "admin@acme-p9.test", RoleName.ADMIN);
         acmeManager = createUser(acmeOrg, engDept, "Dept Head", "manager@acme-p9.test", RoleName.MANAGER);
         engDept.setManager(acmeManager);
-        departmentRepository.save(engDept);
+        departmentRepository.save(Objects.requireNonNull(engDept));
 
         acmeApprover1 = createUser(acmeOrg, engDept, "Approver One", "approver1@acme-p9.test", RoleName.APPROVER);
         acmeApprover2 = createUser(acmeOrg, engDept, "Approver Two", "approver2@acme-p9.test", RoleName.APPROVER);
@@ -474,7 +474,7 @@ class SlaAndEscalationIntegrationTest {
         return objectMapper.writeValueAsString(value);
     }
 
-    private static Matcher<Collection<?>> nnHasSize(int size) {
+    private static @NonNull Matcher<Collection<?>> nnHasSize(int size) {
         return Objects.requireNonNull(hasSize(size));
     }
 }

@@ -68,7 +68,7 @@ public class SlaPolicyService {
         SlaPolicy policy = policyRepository.findByIdAndOrganizationIdWithDetails(policyId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("SLA policy not found"));
         applyRequest(policy, req, orgId);
-        policyRepository.save(policy);
+        policyRepository.save(Objects.requireNonNull(policy));
         ruleRepository.deleteBySlaPolicyId(policy.getId());
         saveRules(policy, req.escalationRules(), orgId);
         return getPolicy(principal, policy.getId());

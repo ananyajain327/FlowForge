@@ -11,7 +11,6 @@ import com.flowforge.user.UserRepository;
 import com.flowforge.workflow.FormFieldType;
 import com.flowforge.workflow.StepType;
 import com.flowforge.workflow.Workflow;
-import com.flowforge.workflow.WorkflowFormDefinition;
 import com.flowforge.workflow.WorkflowFormDefinitionRepository;
 import com.flowforge.workflow.WorkflowFormField;
 import com.flowforge.workflow.WorkflowFormFieldRepository;
