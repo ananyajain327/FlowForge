@@ -1,5 +1,6 @@
 package com.flowforge.common.exception;
 
+import com.flowforge.ai.provider.AiProviderException;
 import com.flowforge.common.response.ApiResponse;
 import com.flowforge.workflow.WorkflowValidationException;
 import com.flowforge.workflow.dto.WorkflowValidationResponse;
@@ -44,6 +45,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
             .body(ApiResponse.error(ex.getMessage(), "RESOURCE_NOT_FOUND"));
+    }
+
+    @ExceptionHandler(AiProviderException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAiProvider(AiProviderException ex) {
+        HttpStatus status = HttpStatus.resolve(ex.getStatusCode());
+        if (status == null) {
+            status = HttpStatus.BAD_GATEWAY;
+        }
+        String code = status == HttpStatus.TOO_MANY_REQUESTS ? "AI_RATE_LIMITED"
+            : (status == HttpStatus.SERVICE_UNAVAILABLE ? "AI_UNAVAILABLE" : "AI_PROVIDER_ERROR");
+        return ResponseEntity.status(status).body(ApiResponse.error(ex.getMessage(), code));
     }
 
     @ExceptionHandler(BadRequestException.class)

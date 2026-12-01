@@ -366,6 +366,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
   async function load() {
     showAlert("");
+    const summaryBtn = document.getElementById("ff-ai-summary-btn");
+    if (summaryBtn) {
+      summaryBtn.classList.remove("d-none");
+      summaryBtn.onclick = async () => {
+        const card = document.getElementById("ff-ai-summary-card");
+        if (!card) return;
+        summaryBtn.disabled = true;
+        summaryBtn.textContent = "Summarizing...";
+        card.classList.remove("d-none");
+        card.innerHTML = '<div class="ff-card-body small text-muted">Generating AI summary...</div>';
+        try {
+          const res = await window.FlowApi.aiSummarizeRequest(requestId);
+          const d = res.data;
+          card.innerHTML = `
+            <div class="ff-card-header d-flex justify-content-between align-items-center">
+              <span class="fw-bold small">&#10024; AI Request Summary</span>
+              <span class="ff-badge ${d.mockMode ? "ff-badge-warning" : "ff-badge-blue"}">
+                ${escapeHtml(d.mockMode ? "Mock Dev Mode" : `${d.provider || "AI"} • ${d.model || ""}`)}
+              </span>
+            </div>
+            <div class="ff-card-body">
+              <p class="small mb-2">${escapeHtml(d.summary || "")}</p>
+              ${(d.facts || []).length ? `<div class="small fw-semibold mb-1">Key Facts</div><ul class="small mb-2">${d.facts.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+              ${(d.potentialConcerns || []).length ? `<div class="small fw-semibold text-warning mb-1">Risks &amp; SLA Signals</div><ul class="small mb-2">${d.potentialConcerns.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+              <div class="small text-secondary"><strong>Suggested Next Action:</strong> ${escapeHtml(d.requiredAction || d.decisionSupportSuggestion || "—")}</div>
+            </div>
+          `;
+        } catch (err) {
+          card.innerHTML = `<div class="ff-card-body small text-danger">${escapeHtml(err.message || "AI summary failed.")}</div>`;
+        } finally {
+          summaryBtn.disabled = false;
+          summaryBtn.textContent = "✨ AI Summary";
+        }
+      };
+    }
+
     try {
       if (requestId) {
         await loadRequestMode(requestId);

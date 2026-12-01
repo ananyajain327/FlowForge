@@ -54,6 +54,7 @@ For full details, see:
 - [SLA Management & Escalation Engine Guide](docs/sla-engine.md)
 - [Notification System, Email Delivery & Audit Trail Guide](docs/notifications-and-audit.md)
 - [Analytics & Business Intelligence Guide](docs/analytics-and-bi.md)
+- [AI Workflow Copilot Guide](docs/ai-copilot.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -110,7 +111,7 @@ FlowForge/
 - [x] **Phase 9**: SLA engine, reminders & escalation (`V8` schema, SLA policies & priority overrides, pause/resume, Spring Scheduler, multi-level escalations, SLA Monitor & Overdue UI)
 - [x] **Phase 10**: Notifications (in-app & email), notification preferences, reliable SMTP retry queue, and hash-chained audit logs (`V9`–`V10` schema, Notification Center, Notification Settings, Admin Audit Logs Dashboard & CSV export)
 - [x] **Phase 11**: Advanced analytics & business intelligence dashboard (`V11` analytics indexes, 12 executive KPIs, request funnel, approval bottlenecks, workflow & department comparisons, SLA & workload analytics, rule-based insights, and streaming CSV exports)
-- [ ] **Phase 12**: AI workflow copilot
+- [x] **Phase 12**: AI workflow copilot (`V12` schema, configurable `gemini`/`openai`/`mock` provider abstraction, workflow generator/modifier/explainer, request summarization & task assist, AI analytics insights, multi-turn chat, rate limiting, prompt-injection/schema guardrails, and usage analytics)
 - [ ] **Phase 13**: Advanced features (parallel approvals, hash-chained audit logs, AI summaries)
 - [ ] **Phase 14**: Testing & security hardening
 - [ ] **Phase 15**: Docker deployment & final documentation

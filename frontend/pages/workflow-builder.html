@@ -32,6 +32,8 @@
           </div>
 
           <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-ai-generate-btn">&#10024; AI Generate / Modify</button>
+            <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-ai-explain-btn">&#10024; AI Explain</button>
             <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-versions-btn">Version History</button>
             <button type="button" class="ff-btn ff-btn-outline ff-btn-sm d-none" id="ff-validate-btn">Validate</button>
             <button type="button" class="ff-btn ff-btn-outline d-none" id="ff-save-draft-btn">Save Draft</button>
@@ -184,6 +186,45 @@
           </div>
         </div>
       </main>
+    </div>
+  </div>
+
+  <!-- AI Copilot Modal -->
+  <div class="modal fade" id="ff-ai-builder-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="ff-ai-modal-title">&#10024; AI Workflow Copilot</h5>
+            <small class="text-muted">AI generates or updates a draft only. You review, save, and publish manually.</small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div id="ff-ai-modal-alert" class="alert alert-danger d-none py-2 small"></div>
+          <div id="ff-ai-modal-controls">
+            <div class="mb-3">
+              <label class="ff-form-label" for="ff-ai-mode-select">Mode</label>
+              <select id="ff-ai-mode-select" class="form-select ff-form-control">
+                <option value="generate">Generate New Workflow Draft from Description</option>
+                <option value="modify">Modify Current Builder Draft</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="ff-form-label" for="ff-ai-prompt-input">Describe your workflow or requested change</label>
+              <textarea id="ff-ai-prompt-input" class="form-control ff-form-control" rows="4" placeholder="Example: Create a college leave approval workflow where faculty mentor approves first, and if days > 3 then HOD approval is also required."></textarea>
+            </div>
+            <div class="d-flex justify-content-end">
+              <button type="button" class="ff-btn ff-btn-primary" id="ff-ai-run-btn">Run AI Copilot</button>
+            </div>
+          </div>
+          <div id="ff-ai-modal-result" class="mt-3 d-none"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="ff-btn ff-btn-outline" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="ff-btn ff-btn-primary d-none" id="ff-ai-apply-btn">Apply Draft to Builder</button>
+        </div>
+      </div>
     </div>
   </div>
 

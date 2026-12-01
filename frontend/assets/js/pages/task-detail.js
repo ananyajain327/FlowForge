@@ -509,6 +509,42 @@ document.addEventListener("DOMContentLoaded", () => {
         reqLink.classList.remove("d-none");
       }
 
+      const aiAssistBtn = document.getElementById("ff-td-ai-assist-btn");
+      if (aiAssistBtn && t.requestId) {
+        aiAssistBtn.classList.remove("d-none");
+        aiAssistBtn.onclick = async () => {
+          const card = document.getElementById("ff-td-ai-assist-card");
+          if (!card) return;
+          aiAssistBtn.disabled = true;
+          aiAssistBtn.textContent = "Analyzing...";
+          card.classList.remove("d-none");
+          card.innerHTML = '<div class="ff-card-body small text-muted">Generating advisory AI summary (human approval required)...</div>';
+          try {
+            const res = await window.FlowApi.aiAssistRequest(t.requestId, t.id);
+            const d = res.data;
+            card.innerHTML = `
+              <div class="ff-card-header d-flex justify-content-between align-items-center">
+                <span class="fw-bold small">&#10024; AI Approval Assist (Advisory Only)</span>
+                <span class="ff-badge ${d.mockMode ? "ff-badge-warning" : "ff-badge-blue"}">
+                  ${escapeHtml(d.mockMode ? "Mock Dev Mode" : `${d.provider || "AI"} • ${d.model || ""}`)}
+                </span>
+              </div>
+              <div class="ff-card-body">
+                <p class="small mb-2">${escapeHtml(d.summary || "")}</p>
+                ${(d.facts || []).length ? `<div class="small fw-semibold mb-1">Review Checklist</div><ul class="small mb-2">${d.facts.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
+                ${(d.potentialConcerns || []).length ? `<div class="small fw-semibold text-warning mb-1">Risks &amp; SLA Signals</div><ul class="small mb-2">${d.potentialConcerns.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+                <div class="small text-secondary"><strong>Advisory Note:</strong> ${escapeHtml(d.decisionSupportSuggestion || d.requiredAction || "Review details and decide manually.")}</div>
+              </div>
+            `;
+          } catch (err) {
+            card.innerHTML = `<div class="ff-card-body small text-danger">${escapeHtml(err.message || "AI Assist failed.")}</div>`;
+          } finally {
+            aiAssistBtn.disabled = false;
+            aiAssistBtn.textContent = "✨ AI Assist";
+          }
+        };
+      }
+
       renderFormData(t.formData);
       renderTimeline(t.activity);
       renderComments(t.comments);

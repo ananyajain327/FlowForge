@@ -144,6 +144,21 @@
           <div class="ff-card-body" id="an-insights-list"></div>
         </div>
 
+        <!-- Phase 12: Ask AI about Analytics -->
+        <div class="ff-card mb-4" id="an-ai-card">
+          <div class="ff-card-header d-flex justify-content-between align-items-center">
+            <h3 class="ff-card-title">&#10024; Ask AI about Analytics</h3>
+            <span class="badge bg-light text-secondary border">Grounded in Live Database Metrics</span>
+          </div>
+          <div class="ff-card-body">
+            <form id="an-ai-form" class="d-flex flex-wrap gap-2 mb-2">
+              <input type="text" id="an-ai-question" class="form-control ff-form-control flex-grow-1" style="min-width: 240px;" placeholder="Ask e.g. 'Where are the main approval bottlenecks?' or 'Summarize SLA compliance'">
+              <button type="submit" class="ff-btn ff-btn-primary" id="an-ai-ask-btn">Ask AI</button>
+            </form>
+            <div id="an-ai-result" class="d-none mt-3"></div>
+          </div>
+        </div>
+
         <!-- Analytics Tabs -->
         <ul class="nav nav-tabs mb-3" role="tablist">
           <li class="nav-item">

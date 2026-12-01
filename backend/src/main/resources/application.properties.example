@@ -35,3 +35,13 @@ flowforge.mail.enabled=false
 flowforge.mail.from=noreply@flowforge.local
 flowforge.mail.max-retries=3
 flowforge.mail.retry-delay-seconds=60
+
+# Phase 12: AI Workflow Copilot
+flowforge.ai.enabled=true
+flowforge.ai.provider=gemini
+flowforge.ai.api-key=REPLACE_WITH_AI_API_KEY
+flowforge.ai.model=gemini-2.0-flash
+flowforge.ai.timeout-seconds=30
+flowforge.ai.max-retries=2
+flowforge.ai.rate-limit-per-minute=20
+flowforge.ai.mock-enabled=true

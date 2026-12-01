@@ -528,4 +528,48 @@
       window.FlowUI.toast(err.message || "Failed to export analytics report.", "danger");
     }
   }
+
+  document.getElementById("an-ai-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("an-ai-question");
+    const btn = document.getElementById("an-ai-ask-btn");
+    const resultEl = document.getElementById("an-ai-result");
+    const question = (input?.value || "").trim() || "Summarize key bottlenecks, SLA compliance, and workload balance.";
+    if (!resultEl || !btn) return;
+
+    btn.disabled = true;
+    btn.textContent = "Analyzing...";
+    resultEl.classList.remove("d-none");
+    resultEl.innerHTML = '<div class="small text-muted">Analyzing live analytics metrics...</div>';
+
+    try {
+      const p = buildParams();
+      const res = await window.FlowApi.aiAnalyticsInsights({
+        question,
+        fromDate: p.fromDate || null,
+        toDate: p.toDate || null,
+        departmentId: p.departmentId || null,
+        workflowId: p.workflowId || null
+      });
+      const d = res.data;
+      resultEl.innerHTML = `
+        <div class="border rounded p-3 bg-light">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small">AI Analytics Insight</strong>
+            <span class="ff-badge ${d.mockMode ? "ff-badge-warning" : "ff-badge-blue"}">
+              ${escapeHtml(d.mockMode ? "Mock Dev Mode" : `${d.provider || "AI"} • ${d.model || ""}`)}
+            </span>
+          </div>
+          <p class="small mb-2">${escapeHtml(d.executiveSummary || "")}</p>
+          ${(d.findings || []).length ? `<div class="small fw-semibold mb-1">Findings</div><ul class="small mb-2">${d.findings.map((h) => `<li>${escapeHtml(h)}</li>`).join("")}</ul>` : ""}
+          ${(d.recommendations || []).length ? `<div class="small fw-semibold mb-1">Recommendations</div><ul class="small mb-0">${d.recommendations.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
+        </div>
+      `;
+    } catch (err) {
+      resultEl.innerHTML = `<div class="small text-danger">${escapeHtml(err.message || "Could not generate AI analytics insights.")}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Ask AI";
+    }
+  });
 })();

@@ -737,6 +737,88 @@ window.FlowApi = (() => {
     return response.blob();
   }
 
+  // Phase 12: AI Workflow Copilot
+  function getAiStatus() {
+    return request("/ai/status", { method: "GET" });
+  }
+
+  function aiGenerateWorkflow(prompt) {
+    return request("/ai/workflows/generate", {
+      method: "POST",
+      body: JSON.stringify({ prompt })
+    });
+  }
+
+  function aiModifyWorkflow(currentDraft, instruction) {
+    return request("/ai/workflows/modify", {
+      method: "POST",
+      body: JSON.stringify({ currentDraft, instruction })
+    });
+  }
+
+  function aiExplainWorkflow(payload) {
+    return request("/ai/workflows/explain", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function aiValidateWorkflow(draft) {
+    return request("/ai/workflows/validate", {
+      method: "POST",
+      body: JSON.stringify(draft)
+    });
+  }
+
+  function aiSummarizeRequest(requestId) {
+    return request(`/ai/requests/${encodeURIComponent(requestId)}/summarize`, {
+      method: "POST"
+    });
+  }
+
+  function aiAssistTask(requestId, taskId = null) {
+    const q = taskId ? `?taskId=${encodeURIComponent(taskId)}` : "";
+    return request(`/ai/requests/${encodeURIComponent(requestId)}/assist${q}`, {
+      method: "POST"
+    });
+  }
+
+  function aiAnalyticsInsights(payload) {
+    return request("/ai/analytics/insights", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function aiChat(payload) {
+    return request("/ai/chat", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function listAiConversations(params = {}) {
+    return request(`/ai/conversations${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAiMessages(conversationId, params = {}) {
+    return request(`/ai/conversations/${encodeURIComponent(conversationId)}/messages${buildQueryString(params)}`, {
+      method: "GET"
+    });
+  }
+
+  function deleteAiConversation(conversationId) {
+    return request(`/ai/conversations/${encodeURIComponent(conversationId)}`, { method: "DELETE" });
+  }
+
+  function getAiUsageLogs(params = {}) {
+    return request(`/ai/usage${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAiUsageAnalytics() {
+    return request("/ai/usage/analytics", { method: "GET" });
+  }
+
   return {
     ApiError,
     request,
@@ -865,6 +947,20 @@ window.FlowApi = (() => {
     getAnalyticsEscalations,
     getAnalyticsWorkloadDistribution,
     getAnalyticsInsights,
-    downloadAnalyticsCsv
+    downloadAnalyticsCsv,
+    getAiStatus,
+    aiGenerateWorkflow,
+    aiModifyWorkflow,
+    aiExplainWorkflow,
+    aiValidateWorkflow,
+    aiSummarizeRequest,
+    aiAssistTask,
+    aiAnalyticsInsights,
+    aiChat,
+    listAiConversations,
+    getAiMessages,
+    deleteAiConversation,
+    getAiUsageLogs,
+    getAiUsageAnalytics
   };
 })();

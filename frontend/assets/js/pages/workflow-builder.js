@@ -1300,7 +1300,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     isEditable = isAdmin && wf.status !== "ARCHIVED";
 
-    ["ff-validate-btn", "ff-save-draft-btn", "ff-publish-btn", "ff-add-field-btn"].forEach((id) => {
+    ["ff-ai-generate-btn", "ff-validate-btn", "ff-save-draft-btn", "ff-publish-btn", "ff-add-field-btn"].forEach((id) => {
       document.getElementById(id)?.classList.toggle("d-none", !isEditable);
     });
     document.getElementById("ff-add-step-actions")?.classList.toggle("d-none", !isEditable);
@@ -1350,6 +1350,168 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("ff-versions-btn")?.addEventListener("click", openVersionHistoryModal);
     document.getElementById("ff-validate-btn")?.addEventListener("click", runValidation);
     document.getElementById("ff-save-draft-btn")?.addEventListener("click", () => saveDraft(true));
+
+    // Phase 12: AI Workflow Copilot integration (draft-only, human-in-the-loop)
+    let pendingAiDraft = null;
+    const aiModalEl = document.getElementById("ff-ai-builder-modal");
+    const aiModal = aiModalEl ? new bootstrap.Modal(aiModalEl) : null;
+
+    function openAiModal(mode = "generate") {
+      if (!aiModal) return;
+      pendingAiDraft = null;
+      document.getElementById("ff-ai-modal-title").textContent = "✨ AI Workflow Copilot";
+      document.getElementById("ff-ai-modal-controls")?.classList.remove("d-none");
+      document.getElementById("ff-ai-mode-select").value = mode;
+      document.getElementById("ff-ai-modal-alert")?.classList.add("d-none");
+      document.getElementById("ff-ai-modal-result")?.classList.add("d-none");
+      document.getElementById("ff-ai-apply-btn")?.classList.add("d-none");
+      aiModal.show();
+    }
+
+    document.getElementById("ff-ai-generate-btn")?.addEventListener("click", () => openAiModal("generate"));
+
+    document.getElementById("ff-ai-run-btn")?.addEventListener("click", async () => {
+      const mode = document.getElementById("ff-ai-mode-select")?.value || "generate";
+      const prompt = (document.getElementById("ff-ai-prompt-input")?.value || "").trim();
+      const alertEl = document.getElementById("ff-ai-modal-alert");
+      const resultEl = document.getElementById("ff-ai-modal-result");
+      const applyBtn = document.getElementById("ff-ai-apply-btn");
+      const runBtn = document.getElementById("ff-ai-run-btn");
+
+      if (!prompt) {
+        alertEl.textContent = "Please enter a workflow description or modification instruction.";
+        alertEl.classList.remove("d-none");
+        return;
+      }
+
+      alertEl.classList.add("d-none");
+      runBtn.disabled = true;
+      runBtn.textContent = "Generating...";
+      try {
+        let data;
+        if (mode === "modify") {
+          const res = await window.FlowApi.aiModifyWorkflow({
+            workflowId,
+            instruction: prompt,
+            currentDraft: draftState
+          });
+          data = res.data;
+          pendingAiDraft = data.modifiedWorkflow;
+        } else {
+          const res = await window.FlowApi.aiGenerateWorkflow({
+            prompt,
+            category: draftState?.category || ""
+          });
+          data = res.data;
+          pendingAiDraft = data.workflow;
+        }
+
+        const validation = data.validation || { valid: true, errors: [], warnings: [] };
+        const steps = pendingAiDraft?.steps || [];
+        const fields = pendingAiDraft?.form?.fields || [];
+        const summaryText = (data.changesSummary || []).join(" • ") || pendingAiDraft?.description || data.notice || "";
+        resultEl.innerHTML = `
+          <div class="border rounded p-3 bg-light">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <strong>${escapeHtml(pendingAiDraft?.name || "AI Draft")}</strong>
+              <span class="ff-badge ${data.mockMode ? "ff-badge-warning" : "ff-badge-blue"}">
+                ${escapeHtml(data.mockMode ? "Mock Dev Mode" : `${data.provider || "AI"} • ${data.model || ""}`)}
+              </span>
+            </div>
+            <p class="small text-secondary mb-2">${escapeHtml(summaryText)}</p>
+            <div class="small mb-2">
+              <strong>${steps.length}</strong> step(s) • <strong>${fields.length}</strong> form field(s) •
+              Validation: <strong class="${validation.valid ? "text-success" : "text-danger"}">${validation.valid ? "Valid" : "Has Errors"}</strong>
+            </div>
+            ${
+              (validation.errors || []).length
+                ? `<ul class="small text-danger mb-1">${validation.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join("")}</ul>`
+                : ""
+            }
+          </div>
+        `;
+        resultEl.classList.remove("d-none");
+        applyBtn?.classList.toggle("d-none", !pendingAiDraft);
+      } catch (err) {
+        alertEl.textContent = err.message || "AI generation failed.";
+        alertEl.classList.remove("d-none");
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = "Run AI Copilot";
+      }
+    });
+
+    document.getElementById("ff-ai-apply-btn")?.addEventListener("click", () => {
+      if (!pendingAiDraft || !isEditable) return;
+      draftState = {
+        name: pendingAiDraft.name || draftState.name,
+        code: pendingAiDraft.code || draftState.code,
+        description: pendingAiDraft.description ?? draftState.description,
+        category: pendingAiDraft.category ?? draftState.category,
+        slaConfig: pendingAiDraft.slaConfig ? { ...pendingAiDraft.slaConfig } : draftState.slaConfig,
+        form: pendingAiDraft.form
+          ? {
+              title: pendingAiDraft.form.title || "Request Details",
+              description: pendingAiDraft.form.description || "",
+              fields: (pendingAiDraft.form.fields || []).map((f) => ({
+                ...f,
+                options: [...(f.options || [])],
+                validation: f.validation ? { ...f.validation } : null
+              }))
+            }
+          : draftState.form,
+        steps: (pendingAiDraft.steps || []).map((s) => ({ ...s })),
+        transitions: (pendingAiDraft.transitions || []).map((t) => ({
+          ...t,
+          conditionGroup: t.conditionGroup
+            ? { logic: t.conditionGroup.logic, rules: (t.conditionGroup.rules || []).map((r) => ({ ...r })) }
+            : null
+        }))
+      };
+      selectedStepKey = draftState.steps[0]?.stepKey || null;
+      setDirty(true);
+      updateHeader();
+      renderFlowCanvas();
+      renderStepInspector();
+      renderFormBuilder();
+      renderSettingsTab();
+      aiModal?.hide();
+      window.FlowUI.toast("Applied AI draft to builder. Review, Save Draft, and Publish manually.", "success");
+    });
+
+    document.getElementById("ff-ai-explain-btn")?.addEventListener("click", async () => {
+      if (!aiModal) return;
+      document.getElementById("ff-ai-modal-title").textContent = "✨ AI Workflow Explanation";
+      document.getElementById("ff-ai-modal-controls")?.classList.add("d-none");
+      document.getElementById("ff-ai-apply-btn")?.classList.add("d-none");
+      const alertEl = document.getElementById("ff-ai-modal-alert");
+      const resultEl = document.getElementById("ff-ai-modal-result");
+      alertEl.classList.add("d-none");
+      resultEl.classList.remove("d-none");
+      resultEl.innerHTML = '<div class="text-muted small py-3">Analyzing workflow configuration...</div>';
+      aiModal.show();
+
+      try {
+        const res = await window.FlowApi.aiExplainWorkflow({
+          workflowId,
+          draft: draftState
+        });
+        const d = res.data;
+        resultEl.innerHTML = `
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="fw-bold">${escapeHtml(d.workflowName || draftState?.name || "Workflow")}</span>
+            <span class="ff-badge ${d.mockMode ? "ff-badge-warning" : "ff-badge-blue"}">
+              ${escapeHtml(d.mockMode ? "Mock Dev Mode" : `${d.provider || "AI"} • ${d.model || ""}`)}
+            </span>
+          </div>
+          <div class="small mb-0" style="white-space: pre-wrap;">${escapeHtml(d.explanation || "")}</div>
+        `;
+      } catch (err) {
+        resultEl.classList.add("d-none");
+        alertEl.textContent = err.message || "Could not explain workflow.";
+        alertEl.classList.remove("d-none");
+      }
+    });
 
     document.getElementById("ff-publish-btn")?.addEventListener("click", () => {
       window.FlowUI.confirmAction({
