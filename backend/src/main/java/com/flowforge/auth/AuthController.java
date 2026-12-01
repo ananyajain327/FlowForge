@@ -5,9 +5,11 @@ import com.flowforge.auth.dto.LoginRequest;
 import com.flowforge.auth.dto.RegisterRequest;
 import com.flowforge.common.constants.AppConstants;
 import com.flowforge.common.response.ApiResponse;
+import com.flowforge.security.AuthRateLimiter;
 import com.flowforge.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -27,10 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthenticationService authenticationService;
+    private final AuthRateLimiter authRateLimiter;
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user account and organization workspace (assigns REQUESTER role)")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<ApiResponse<AuthResponse>> register(
+        @Valid @RequestBody RegisterRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        authRateLimiter.checkAndAcquire("register", httpRequest.getRemoteAddr(), request.email());
         AuthResponse response = authenticationService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok("Account registered successfully", response));
@@ -38,7 +45,11 @@ public class AuthController {
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate with email and password to receive a JWT access token")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
+    public ResponseEntity<ApiResponse<AuthResponse>> login(
+        @Valid @RequestBody LoginRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        authRateLimiter.checkAndAcquire("login", httpRequest.getRemoteAddr(), request.email());
         AuthResponse response = authenticationService.login(request);
         return ResponseEntity.ok(ApiResponse.ok("Login successful", response));
     }

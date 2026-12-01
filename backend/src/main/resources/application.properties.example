@@ -45,3 +45,7 @@ flowforge.ai.timeout-seconds=30
 flowforge.ai.max-retries=2
 flowforge.ai.rate-limit-per-minute=20
 flowforge.ai.mock-enabled=true
+flowforge.auth.rate-limit-per-minute=20
+server.error.include-stacktrace=never
+server.error.include-message=never
+server.error.include-exception=false

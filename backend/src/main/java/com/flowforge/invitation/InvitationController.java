@@ -8,7 +8,9 @@ import com.flowforge.invitation.dto.AcceptInvitationRequest;
 import com.flowforge.invitation.dto.CreateInvitationRequest;
 import com.flowforge.invitation.dto.InvitationResponse;
 import com.flowforge.invitation.dto.InvitationValidationResponse;
+import com.flowforge.security.AuthRateLimiter;
 import com.flowforge.security.CustomUserDetails;
+import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +37,7 @@ import java.util.UUID;
 public class InvitationController {
 
     private final InvitationService invitationService;
+    private final AuthRateLimiter authRateLimiter;
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -83,8 +86,10 @@ public class InvitationController {
     @PostMapping("/accept")
     @Operation(summary = "Accept an organization invitation and create the invited user account (public)")
     public ResponseEntity<ApiResponse<AuthResponse>> acceptInvitation(
-        @Valid @RequestBody AcceptInvitationRequest request
+        @Valid @RequestBody AcceptInvitationRequest request,
+        HttpServletRequest httpRequest
     ) {
+        authRateLimiter.checkAndAcquire("accept-invite", httpRequest.getRemoteAddr(), request.token());
         AuthResponse response = invitationService.acceptInvitation(request);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok("Invitation accepted and account created", response));

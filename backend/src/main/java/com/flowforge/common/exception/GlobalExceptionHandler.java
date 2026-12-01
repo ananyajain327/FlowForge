@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -56,6 +57,18 @@ public class GlobalExceptionHandler {
         String code = status == HttpStatus.TOO_MANY_REQUESTS ? "AI_RATE_LIMITED"
             : (status == HttpStatus.SERVICE_UNAVAILABLE ? "AI_UNAVAILABLE" : "AI_PROVIDER_ERROR");
         return ResponseEntity.status(status).body(ApiResponse.error(ex.getMessage(), code));
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimitExceeded(RateLimitExceededException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .body(ApiResponse.error(ex.getMessage(), "RATE_LIMIT_EXCEEDED"));
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+            .body(ApiResponse.error("Resource was modified concurrently. Please refresh and retry.", "CONCURRENT_MODIFICATION"));
     }
 
     @ExceptionHandler(BadRequestException.class)

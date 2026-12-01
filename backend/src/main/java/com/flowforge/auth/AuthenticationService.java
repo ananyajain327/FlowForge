@@ -102,19 +102,23 @@ public class AuthenticationService {
                 new UsernamePasswordAuthenticationToken(normalizedEmail, request.password())
             );
         } catch (AuthenticationException ex) {
-            userRepository.findByEmailIgnoreCase(normalizedEmail).ifPresent(failedUser ->
-                auditService.recordStandalone(FlowForgeAuditEvent.builder()
-                    .organizationId(failedUser.getOrganization().getId())
-                    .actorUserId(failedUser.getId())
-                    .actorName(failedUser.getFullName())
-                    .action("LOGIN_FAILURE")
-                    .entityType("AUTH")
-                    .entityId(failedUser.getId().toString())
-                    .entityDisplay(normalizedEmail)
-                    .outcome(AuditOutcome.FAILURE)
-                    .reason("Invalid credentials")
-                    .build())
-            );
+            try {
+                userRepository.findByEmailIgnoreCase(normalizedEmail).ifPresent(failedUser ->
+                    auditService.recordStandalone(FlowForgeAuditEvent.builder()
+                        .organizationId(failedUser.getOrganization().getId())
+                        .actorUserId(failedUser.getId())
+                        .actorName(failedUser.getFullName())
+                        .action("LOGIN_FAILURE")
+                        .entityType("AUTH")
+                        .entityId(failedUser.getId().toString())
+                        .entityDisplay(normalizedEmail)
+                        .outcome(AuditOutcome.FAILURE)
+                        .reason("Invalid credentials")
+                        .build())
+                );
+            } catch (Exception auditEx) {
+                log.warn("Failed to record LOGIN_FAILURE audit event for {}: {}", normalizedEmail, auditEx.getMessage());
+            }
             throw new InvalidCredentialsException("Invalid email or password");
         }
 

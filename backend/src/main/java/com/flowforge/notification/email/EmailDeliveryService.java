@@ -44,9 +44,11 @@ public class EmailDeliveryService {
         String bodyText,
         String dedupKey
     ) {
-        if (recipientEmail == null || recipientEmail.isBlank()) {
+        if (recipientEmail == null || recipientEmail.isBlank()
+            || recipientEmail.contains("\r") || recipientEmail.contains("\n")) {
             return null;
         }
+        String safeSubject = subject == null ? "" : subject.replaceAll("[\\r\\n]+", " ").trim();
         if (dedupKey != null && !dedupKey.isBlank() && jobRepository.existsByDedupKey(dedupKey)) {
             log.debug("Skipping duplicate email job for dedupKey={}", dedupKey);
             return null;
@@ -57,7 +59,7 @@ public class EmailDeliveryService {
         job.setRecipientUserId(recipientUserId);
         job.setRecipientEmail(recipientEmail.trim().toLowerCase());
         job.setTemplateName(templateName == null || templateName.isBlank() ? "GENERIC_NOTIFICATION" : templateName);
-        job.setSubject(truncate(subject, 255));
+        job.setSubject(truncate(safeSubject, 255));
         job.setBodyHtml(bodyHtml);
         job.setBodyText(bodyText);
         job.setStatus(EmailDeliveryStatus.PENDING);
@@ -151,9 +153,11 @@ public class EmailDeliveryService {
                 MimeMessageHelper.MULTIPART_MODE_MIXED_RELATED,
                 StandardCharsets.UTF_8.name()
             );
+            String recipient = NullSafe.text(job.getRecipientEmail()).replaceAll("[\\r\\n]", "").trim();
+            String safeSubj = NullSafe.text(job.getSubject()).replaceAll("[\\r\\n]+", " ").trim();
             helper.setFrom(NullSafe.text(mailProperties.getFrom()));
-            helper.setTo(NullSafe.text(job.getRecipientEmail()));
-            helper.setSubject(NullSafe.text(job.getSubject()));
+            helper.setTo(recipient);
+            helper.setSubject(safeSubj);
             String plain = job.getBodyText() != null ? job.getBodyText() : "";
             String html = job.getBodyHtml() != null ? job.getBodyHtml() : plain;
             helper.setText(plain, html);

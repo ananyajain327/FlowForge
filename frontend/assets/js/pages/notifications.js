@@ -69,9 +69,16 @@
   }
 
   function resolveHref(actionUrl) {
-    if (!actionUrl) return null;
-    if (actionUrl.startsWith("/pages/")) return actionUrl.replace(/^\/pages\//, "");
-    return actionUrl;
+    if (!actionUrl || typeof actionUrl !== "string") return null;
+    const trimmed = actionUrl.trim();
+    if (/^(javascript|data|vbscript|file):/i.test(trimmed) || trimmed.startsWith("//") || /^https?:\/\//i.test(trimmed)) {
+      return null;
+    }
+    const normalized = trimmed.startsWith("/pages/") ? trimmed.replace(/^\/pages\//, "") : trimmed;
+    if (!/^[a-zA-Z0-9._/?=&%-]+$/.test(normalized)) {
+      return null;
+    }
+    return normalized;
   }
 
   async function loadNotifications() {
