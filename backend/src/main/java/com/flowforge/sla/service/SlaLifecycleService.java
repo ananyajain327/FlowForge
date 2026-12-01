@@ -1,5 +1,7 @@
 package com.flowforge.sla.service;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.sla.SlaDurationUnit;
 import com.flowforge.sla.SlaEventType;
 import com.flowforge.sla.SlaStatus;
@@ -14,6 +16,7 @@ import com.flowforge.task.repository.WorkflowTaskRepository;
 import com.flowforge.workflow.WorkflowJsonMapper;
 import com.flowforge.workflow.WorkflowStep;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +44,7 @@ public class SlaLifecycleService {
     private final SlaEventRepository eventRepository;
     private final WorkflowTaskRepository taskRepository;
     private final WorkflowJsonMapper workflowJsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public void startSlaForTask(WorkflowTask task) {
@@ -116,6 +120,8 @@ public class SlaLifecycleService {
 
             recordEvent(record, SlaEventType.COMPLETED,
                 withinSla ? "Completed within SLA" : "Completed after SLA deadline");
+            publishLifecycleAudit(record, "SLA_RESOLVED",
+                withinSla ? "Completed within SLA" : "Completed after SLA deadline");
         });
     }
 
@@ -155,6 +161,7 @@ public class SlaLifecycleService {
             record.setUpdatedAt(now);
             recordRepository.save(record);
             recordEvent(record, SlaEventType.PAUSED, reason != null ? reason : "SLA paused awaiting information");
+            publishLifecycleAudit(record, "SLA_PAUSED", reason);
         }
     }
 
@@ -191,6 +198,7 @@ public class SlaLifecycleService {
 
             recordEvent(record, SlaEventType.RESUMED,
                 "SLA resumed (+ " + pausedSec + "s paused offset; new due " + record.getDueAt() + ")");
+            publishLifecycleAudit(record, "SLA_RESUMED", "Resumed after " + pausedSec + "s pause");
         }
     }
 
@@ -231,5 +239,20 @@ public class SlaLifecycleService {
         ev.setDetails(details);
         ev.setOccurredAt(Instant.now());
         eventRepository.save(ev);
+    }
+
+    private void publishLifecycleAudit(SlaTrackingRecord record, String action, String reason) {
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(record.getOrganizationId())
+            .actorName("SYSTEM")
+            .actorRole("SYSTEM")
+            .action(action)
+            .entityType("SLA")
+            .entityId(record.getId().toString())
+            .entityDisplay(record.getTask() != null ? record.getTask().getTaskNumber() : record.getId().toString())
+            .outcome(AuditOutcome.SUCCESS)
+            .reason(reason)
+            .newState(record.getStatus() != null ? record.getStatus().name() : null)
+            .build());
     }
 }

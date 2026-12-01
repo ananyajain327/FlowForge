@@ -1,5 +1,7 @@
 package com.flowforge.sla.service;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
@@ -22,6 +24,7 @@ import com.flowforge.workflow.WorkflowRepository;
 import com.flowforge.workflow.WorkflowStep;
 import com.flowforge.workflow.WorkflowStepRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -50,6 +53,7 @@ public class SlaPolicyService {
     private final WorkflowStepRepository stepRepository;
     private final UserRepository userRepository;
     private final WorkflowJsonMapper workflowJsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public SlaPolicyResponse createPolicy(CustomUserDetails principal, SlaPolicyRequest req) {
@@ -59,6 +63,7 @@ public class SlaPolicyService {
         applyRequest(policy, req, orgId);
         policy = policyRepository.save(Objects.requireNonNull(policy));
         saveRules(policy, req.escalationRules(), orgId);
+        publishPolicyAudit(principal, policy, "SLA_CREATED");
         return getPolicy(principal, policy.getId());
     }
 
@@ -71,6 +76,7 @@ public class SlaPolicyService {
         policyRepository.save(Objects.requireNonNull(policy));
         ruleRepository.deleteBySlaPolicyId(policy.getId());
         saveRules(policy, req.escalationRules(), orgId);
+        publishPolicyAudit(principal, policy, "SLA_MODIFIED");
         return getPolicy(principal, policy.getId());
     }
 
@@ -81,6 +87,7 @@ public class SlaPolicyService {
             .orElseThrow(() -> new ResourceNotFoundException("SLA policy not found"));
         policy.setActive(active);
         policyRepository.save(policy);
+        publishPolicyAudit(principal, policy, "SLA_MODIFIED");
         return getPolicy(principal, policy.getId());
     }
 
@@ -232,5 +239,20 @@ public class SlaPolicyService {
             p.getCreatedAt(),
             p.getUpdatedAt()
         );
+    }
+
+    private void publishPolicyAudit(CustomUserDetails principal, SlaPolicy policy, String action) {
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(policy.getOrganizationId())
+            .actorUserId(principal.getId())
+            .actorName(principal.getUsername())
+            .actorRole(principal.getAuthorities().toString())
+            .action(action)
+            .entityType("SLA")
+            .entityId(policy.getId().toString())
+            .entityDisplay(policy.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("active=" + policy.isActive() + ",duration=" + policy.getDurationValue() + " " + policy.getDurationUnit())
+            .build());
     }
 }

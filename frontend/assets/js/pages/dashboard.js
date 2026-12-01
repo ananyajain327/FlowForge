@@ -24,15 +24,54 @@ document.addEventListener("DOMContentLoaded", () => {
     el.classList.remove("d-none");
   }
 
-  function renderAuditNotice() {
+  async function renderAuditNotice() {
     const host = document.getElementById("ff-audit-placeholder");
     if (!host) return;
-    host.innerHTML = renderEmptyState({
-      title: "Audit Log Stream Connects in Phase 10",
-      description:
-        "Audit event persistence is scheduled for Phase 10 (and hash-chained verification in Phase 13). FlowForge does not fabricate activity entries before audit infrastructure is active.",
-      actionHtml: `<a href="module-preview.html?module=audit" class="ff-btn ff-btn-outline ff-btn-sm">View Roadmap Details</a>`
-    });
+    const user = window.FlowAuth?.getUser();
+    const isAdmin = (user?.roles || []).includes("ADMIN");
+    if (!isAdmin || !window.FlowApi?.getAuditStatistics) {
+      host.innerHTML = renderEmptyState({
+        title: "Notification Center & Activity",
+        description: "View your real-time task, approval, and SLA alerts in the Notification Center.",
+        actionHtml: `<a href="notifications.html" class="ff-btn ff-btn-outline ff-btn-sm">Open Notifications</a>`
+      });
+      return;
+    }
+    try {
+      const res = await window.FlowApi.getAuditStatistics();
+      const recent = res?.data?.recentEvents || [];
+      if (recent.length === 0) {
+        host.innerHTML = renderEmptyState({
+          title: "No Audit Events Yet",
+          description: "Actions across authentication, workflows, requests, approvals, and SLAs appear here automatically.",
+          actionHtml: `<a href="audit-logs.html" class="ff-btn ff-btn-outline ff-btn-sm">Open Audit Logs</a>`
+        });
+        return;
+      }
+      host.innerHTML = `
+        <div class="list-group list-group-flush">
+          ${recent.slice(0, 5).map((e) => `
+            <div class="list-group-item px-0 d-flex justify-content-between align-items-center">
+              <div>
+                <span class="badge bg-light text-dark border me-1">${escapeHtml(e.action)}</span>
+                <span class="small fw-semibold">${escapeHtml(e.actorName || "SYSTEM")}</span>
+                <span class="small text-muted">• ${escapeHtml(e.entityDisplay || e.entityType)}</span>
+              </div>
+              <span class="small text-muted">${escapeHtml(new Date(e.createdAt).toLocaleTimeString())}</span>
+            </div>
+          `).join("")}
+        </div>
+        <div class="mt-2 text-end">
+          <a href="audit-logs.html" class="small fw-semibold text-decoration-none">View Full Audit Trail →</a>
+        </div>
+      `;
+    } catch {
+      host.innerHTML = renderEmptyState({
+        title: "Audit Trail Available",
+        description: "Open the Audit Logs dashboard to inspect security and workflow history.",
+        actionHtml: `<a href="audit-logs.html" class="ff-btn ff-btn-outline ff-btn-sm">Open Audit Logs</a>`
+      });
+    }
   }
 
   function renderQuickLinks(isAdmin, isManager) {
@@ -46,7 +85,9 @@ document.addEventListener("DOMContentLoaded", () => {
       { label: isAdmin ? "Organization Settings" : "Organization Overview", href: "organization.html", show: true },
       { label: "Departments Directory", href: "departments.html", show: true },
       { label: "Manage Users", href: "users.html", show: isAdmin || isManager },
-      { label: "Manage Invitations", href: "invitations.html", show: isAdmin }
+      { label: "Manage Invitations", href: "invitations.html", show: isAdmin },
+      { label: "Notifications", href: "notifications.html", show: true },
+      { label: "Audit Logs", href: "audit-logs.html", show: isAdmin }
     ];
     host.innerHTML = links
       .filter((item) => item.show)

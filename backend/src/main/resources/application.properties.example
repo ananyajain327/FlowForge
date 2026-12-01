@@ -23,3 +23,15 @@ flowforge.jwt.expiration-ms=86400000
 flowforge.invitation.expiration-hours=72
 flowforge.invitation.allow-admin-role=false
 flowforge.frontend.base-url=http://127.0.0.1:5500
+
+# Phase 10: Email / SMTP (disabled by default in local dev)
+spring.mail.host=smtp.example.com
+spring.mail.port=587
+spring.mail.username=YOUR_SMTP_USERNAME
+spring.mail.password=YOUR_SMTP_PASSWORD
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+flowforge.mail.enabled=false
+flowforge.mail.from=noreply@flowforge.local
+flowforge.mail.max-retries=3
+flowforge.mail.retry-delay-seconds=60
