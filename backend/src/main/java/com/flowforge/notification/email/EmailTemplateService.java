@@ -32,10 +32,10 @@ public class EmailTemplateService {
             <html lang="en">
             <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"></head>
             <body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;">
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:24px 12px;">
+              <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="padding:24px 12px;">
                 <tr>
                   <td align="center">
-                    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
+                    <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;">
                       <tr>
                         <td style="background:#0f172a;padding:18px 24px;">
                           <span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-0.01em;">FlowForge</span>

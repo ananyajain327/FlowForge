@@ -238,6 +238,9 @@ class Phase10NotificationAndAuditIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.totalElements").value(greaterThanOrEqualTo(1)));
 
+        // Verify email delivery jobs were queued cleanly via EmailTemplateService
+        assertTrue(emailJobRepository.count() >= 1);
+
         // Admin verifies Audit Trail + Integrity Hash Chain
         mockMvc.perform(get("/api/v1/audit-logs")
                 .header("Authorization", "Bearer " + adminToken))

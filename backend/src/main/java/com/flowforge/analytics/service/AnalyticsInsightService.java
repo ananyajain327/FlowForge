@@ -5,7 +5,6 @@ import com.flowforge.analytics.dto.AnalyticsInsightDto;
 import com.flowforge.analytics.dto.BottleneckItemDto;
 import com.flowforge.analytics.dto.DepartmentPerformanceDto;
 import com.flowforge.analytics.dto.ExecutiveOverviewResponse;
-import com.flowforge.analytics.dto.KpiMetricDto;
 import com.flowforge.analytics.dto.SlaAnalyticsOverviewResponse;
 import com.flowforge.analytics.dto.WorkflowPerformanceDto;
 import com.flowforge.analytics.dto.WorkloadDistributionResponse;

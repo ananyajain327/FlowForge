@@ -44,7 +44,6 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -368,7 +367,6 @@ public class AnalyticsService {
         }
 
         Map<UUID, Long> pendingByStep = new HashMap<>();
-        Map<UUID, Long> taskIdToStepId = new HashMap<>();
         Map<UUID, UUID> taskToStep = new HashMap<>();
         for (Tuple t : tasks) {
             UUID stepId = t.get("stepId", UUID.class);
@@ -383,7 +381,7 @@ public class AnalyticsService {
 
             TaskStatus st = t.get("status", TaskStatus.class);
             if (st == TaskStatus.PENDING || st == TaskStatus.IN_PROGRESS) {
-                pendingByStep.merge(stepId, 1L, Long::sum);
+                pendingByStep.merge(stepId, 1L, (x, y) -> x + y);
             }
         }
 
@@ -394,7 +392,7 @@ public class AnalyticsService {
                 UUID taskId = s.get("taskId", UUID.class);
                 UUID stepId = taskToStep.get(taskId);
                 if (stepId != null) {
-                    breachesByStep.merge(stepId, 1L, Long::sum);
+                    breachesByStep.merge(stepId, 1L, (x, y) -> x + y);
                 }
             }
         }
@@ -422,9 +420,9 @@ public class AnalyticsService {
         }
 
         result.sort(Comparator
-            .comparingLong(BottleneckItemDto::breachCount).reversed()
-            .thenComparingLong(BottleneckItemDto::pendingCount).reversed()
-            .thenComparingDouble(BottleneckItemDto::avgWaitingHours).reversed());
+            .comparingLong((BottleneckItemDto b) -> b.breachCount()).reversed()
+            .thenComparingLong((BottleneckItemDto b) -> b.pendingCount()).reversed()
+            .thenComparingDouble((BottleneckItemDto b) -> b.avgWaitingHours()).reversed());
         return result;
     }
 
@@ -472,7 +470,7 @@ public class AnalyticsService {
                 safePercent(c[1], c[0])
             ));
         }
-        list.sort(Comparator.comparingDouble(StagePerformanceDto::avgHours).reversed());
+        list.sort(Comparator.comparingDouble((StagePerformanceDto s) -> s.avgHours()).reversed());
         return list;
     }
 
@@ -530,7 +528,7 @@ public class AnalyticsService {
         Map<UUID, Long> approvalDecisionsByWf = new HashMap<>();
         for (Tuple a : approvals) {
             UUID wfId = a.get("wfId", UUID.class);
-            approvalDecisionsByWf.merge(wfId, 1L, Long::sum);
+            approvalDecisionsByWf.merge(wfId, 1L, (x, y) -> x + y);
         }
 
         List<WorkflowPerformanceDto> list = new ArrayList<>();
@@ -553,7 +551,7 @@ public class AnalyticsService {
                 c[3]
             ));
         }
-        list.sort(Comparator.comparingLong(WorkflowPerformanceDto::totalExecutions).reversed());
+        list.sort(Comparator.comparingLong((WorkflowPerformanceDto w) -> w.totalExecutions()).reversed());
         return list;
     }
 
@@ -630,7 +628,7 @@ public class AnalyticsService {
                 c[0]
             ));
         }
-        result.sort(Comparator.comparingLong(DepartmentPerformanceDto::totalRequests).reversed());
+        result.sort(Comparator.comparingLong((DepartmentPerformanceDto d) -> d.totalRequests()).reversed());
         return result;
     }
 
@@ -742,21 +740,21 @@ public class AnalyticsService {
 
         for (Tuple t : rows) {
             Integer lvl = t.get("level", Integer.class);
-            byLevel.merge("Level " + lvl, 1L, Long::sum);
+            byLevel.merge("Level " + lvl, 1L, (x, y) -> x + y);
 
             String dept = t.get("deptName", String.class);
-            byDept.merge(dept != null ? dept : "Unassigned", 1L, Long::sum);
+            byDept.merge(dept != null ? dept : "Unassigned", 1L, (x, y) -> x + y);
 
             String wf = t.get("wfName", String.class);
-            byWf.merge(wf != null ? wf : "Unknown", 1L, Long::sum);
+            byWf.merge(wf != null ? wf : "Unknown", 1L, (x, y) -> x + y);
 
             Instant at = t.get("escalatedAt", Instant.class);
             if (at != null) {
-                overTime.merge(formatBucket(at, filter.groupBy()), 1L, Long::sum);
+                overTime.merge(formatBucket(at, filter.groupBy()), 1L, (x, y) -> x + y);
             }
 
             String step = t.get("stepName", String.class);
-            topSteps.merge(step != null ? step : "Unknown", 1L, Long::sum);
+            topSteps.merge(step != null ? step : "Unknown", 1L, (x, y) -> x + y);
         }
 
         return new EscalationAnalyticsResponse(
@@ -855,7 +853,7 @@ public class AnalyticsService {
                 wlStatus
             ));
         }
-        userRows.sort(Comparator.comparingLong(UserWorkloadDto::pendingCount).reversed());
+        userRows.sort(Comparator.comparingLong((UserWorkloadDto u) -> u.pendingCount()).reversed());
 
         return new WorkloadDistributionResponse(userRows, unassignedTasks, roleQueueTasks, overloaded, lowLoad);
     }
@@ -915,7 +913,7 @@ public class AnalyticsService {
             .map(e -> new LabelCountDto(e.getKey(), e.getValue()))
             .collect(java.util.stream.Collectors.toList());
         if (sortDesc) {
-            list.sort(Comparator.comparingLong(LabelCountDto::count).reversed());
+            list.sort(Comparator.comparingLong((LabelCountDto l) -> l.count()).reversed());
         }
         return list;
     }
