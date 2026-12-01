@@ -36,7 +36,7 @@ window.FlowShell = (() => {
     {
       label: "Insights & Admin",
       items: [
-        { id: "analytics", label: "Analytics", href: "module-preview.html?module=analytics", icon: "bar-chart" },
+        { id: "analytics", label: "Analytics", href: "analytics.html", icon: "bar-chart" },
         { id: "audit", label: "Audit Logs", href: "audit-logs.html", icon: "shield", roles: ["ADMIN"] },
         { id: "ai", label: "AI Copilot", href: "module-preview.html?module=ai", icon: "sparkles" }
       ]
@@ -166,7 +166,7 @@ window.FlowShell = (() => {
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
               <div class="fw-semibold text-white" data-ff-user-org></div>
-              <div>Phase 10 • Notifications &amp; Audit</div>
+              <div>Phase 11 • Analytics &amp; BI</div>
             </div>
           </div>
         </aside>

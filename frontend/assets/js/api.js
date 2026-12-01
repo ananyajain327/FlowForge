@@ -659,6 +659,84 @@ window.FlowApi = (() => {
     return response.blob();
   }
 
+  // Phase 11: Analytics & Business Intelligence
+  function getAnalyticsOverview(params = {}) {
+    return request(`/analytics/overview${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsRequestTrends(params = {}) {
+    return request(`/analytics/requests/trends${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsStatusDistribution(params = {}) {
+    return request(`/analytics/requests/status-distribution${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsRequestFunnel(params = {}) {
+    return request(`/analytics/requests/funnel${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsApprovalOverview(params = {}) {
+    return request(`/analytics/approvals/overview${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsApprovalTrends(params = {}) {
+    return request(`/analytics/approvals/trends${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsBottlenecks(params = {}) {
+    return request(`/analytics/approvals/bottlenecks${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsStagePerformance(params = {}) {
+    return request(`/analytics/approvals/stage-performance${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsWorkflowPerformance(params = {}) {
+    return request(`/analytics/workflows/performance${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsDepartmentPerformance(params = {}) {
+    return request(`/analytics/departments/performance${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsSlaOverview(params = {}) {
+    return request(`/analytics/sla/overview${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsSlaTrends(params = {}) {
+    return request(`/analytics/sla/compliance-trends${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsEscalations(params = {}) {
+    return request(`/analytics/sla/escalations${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsWorkloadDistribution(params = {}) {
+    return request(`/analytics/workload/distribution${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAnalyticsInsights(params = {}) {
+    return request(`/analytics/insights${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  async function downloadAnalyticsCsv(reportType, params = {}) {
+    const baseUrl = window.FlowConfig?.apiBaseUrl || "http://localhost:8080/api/v1";
+    const token = window.FlowAuth?.getToken ? window.FlowAuth.getToken() : null;
+    const headers = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(`${baseUrl}/analytics/export/${encodeURIComponent(reportType)}${buildQueryString(params)}`, {
+      method: "GET",
+      headers
+    });
+    if (!response.ok) {
+      throw new ApiError("Failed to export analytics CSV", response.status, "EXPORT_FAILED");
+    }
+    return response.blob();
+  }
+
   return {
     ApiError,
     request,
@@ -771,6 +849,22 @@ window.FlowApi = (() => {
     getAuditLog,
     getAuditStatistics,
     verifyAuditIntegrity,
-    downloadAuditLogsCsv
+    downloadAuditLogsCsv,
+    getAnalyticsOverview,
+    getAnalyticsRequestTrends,
+    getAnalyticsStatusDistribution,
+    getAnalyticsRequestFunnel,
+    getAnalyticsApprovalOverview,
+    getAnalyticsApprovalTrends,
+    getAnalyticsBottlenecks,
+    getAnalyticsStagePerformance,
+    getAnalyticsWorkflowPerformance,
+    getAnalyticsDepartmentPerformance,
+    getAnalyticsSlaOverview,
+    getAnalyticsSlaTrends,
+    getAnalyticsEscalations,
+    getAnalyticsWorkloadDistribution,
+    getAnalyticsInsights,
+    downloadAnalyticsCsv
   };
 })();

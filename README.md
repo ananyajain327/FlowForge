@@ -53,6 +53,7 @@ For full details, see:
 - [Approval Engine & Decision Processing Guide](docs/approval-engine.md)
 - [SLA Management & Escalation Engine Guide](docs/sla-engine.md)
 - [Notification System, Email Delivery & Audit Trail Guide](docs/notifications-and-audit.md)
+- [Analytics & Business Intelligence Guide](docs/analytics-and-bi.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -108,7 +109,7 @@ FlowForge/
 - [x] **Phase 8**: Approval engine (`V7` schema, `ANY_ONE`/`ALL_APPROVERS`/`SEQUENTIAL`/`PARALLEL` policies, approve/reject/send-back/delegate/request-info, resubmission & revisions, workflow advancement)
 - [x] **Phase 9**: SLA engine, reminders & escalation (`V8` schema, SLA policies & priority overrides, pause/resume, Spring Scheduler, multi-level escalations, SLA Monitor & Overdue UI)
 - [x] **Phase 10**: Notifications (in-app & email), notification preferences, reliable SMTP retry queue, and hash-chained audit logs (`V9`–`V10` schema, Notification Center, Notification Settings, Admin Audit Logs Dashboard & CSV export)
-- [ ] **Phase 11**: Analytics & reporting dashboards
+- [x] **Phase 11**: Advanced analytics & business intelligence dashboard (`V11` analytics indexes, 12 executive KPIs, request funnel, approval bottlenecks, workflow & department comparisons, SLA & workload analytics, rule-based insights, and streaming CSV exports)
 - [ ] **Phase 12**: AI workflow copilot
 - [ ] **Phase 13**: Advanced features (parallel approvals, hash-chained audit logs, AI summaries)
 - [ ] **Phase 14**: Testing & security hardening
