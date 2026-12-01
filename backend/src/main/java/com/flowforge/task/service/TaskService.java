@@ -8,7 +8,6 @@ import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
-import com.flowforge.department.Department;
 import com.flowforge.notification.NotificationPriority;
 import com.flowforge.notification.NotificationType;
 import com.flowforge.request.dto.ActivityResponseDto;
@@ -432,7 +431,7 @@ public class TaskService {
                     "REASSIGN".equals(action) ? NotificationType.TASK_REASSIGNED : NotificationType.TASK_ASSIGNED,
                     null
                 );
-                eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+                NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
                     .organizationId(orgId)
                     .actorUserId(actor.getId())
                     .actorName(actor.getFullName())
@@ -667,7 +666,7 @@ public class TaskService {
         }
         String reqNum = task.getRequest() != null ? task.getRequest().getRequestNumber() : "";
         String titlePrefix = type == NotificationType.TASK_REASSIGNED ? "Task reassigned: " : "New task assigned: ";
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(task.getOrganizationId())
             .recipientUserId(assignee.getId())
             .recipientEmail(assignee.getEmail())

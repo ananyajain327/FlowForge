@@ -185,7 +185,7 @@ public class UserManagementService {
         boolean prevActive = target.isActive();
         target.setActive(nextActive);
         User saved = userRepository.save(target);
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(principal.getId())
             .actorName(principal.getUsername())
@@ -218,7 +218,7 @@ public class UserManagementService {
         User saved = userRepository.save(target);
 
         if (nextDept != null && (prevDept == null || !prevDept.getId().equals(nextDept.getId()))) {
-            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                 .organizationId(organizationId)
                 .recipientUserId(saved.getId())
                 .recipientEmail(saved.getEmail())
@@ -230,7 +230,7 @@ public class UserManagementService {
                 .actionUrl("/pages/profile.html")
                 .build());
         } else if (nextDept == null && prevDept != null) {
-            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                 .organizationId(organizationId)
                 .recipientUserId(saved.getId())
                 .recipientEmail(saved.getEmail())
@@ -243,7 +243,7 @@ public class UserManagementService {
                 .build());
         }
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .departmentId(nextDept != null ? nextDept.getId() : (prevDept != null ? prevDept.getId() : null))
             .departmentName(nextDept != null ? nextDept.getName() : (prevDept != null ? prevDept.getName() : null))
@@ -299,7 +299,7 @@ public class UserManagementService {
         User saved = userRepository.save(target);
         String nextRoles = saved.getRoles().stream().map(r -> r.getName().name()).sorted().toList().toString();
 
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(organizationId)
             .recipientUserId(saved.getId())
             .recipientEmail(saved.getEmail())
@@ -312,7 +312,7 @@ public class UserManagementService {
             .sendEmail(true)
             .build());
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(principal.getId())
             .actorName(principal.getUsername())

@@ -4,6 +4,7 @@ import com.flowforge.approval.PolicyExecutionStatus;
 import com.flowforge.approval.entity.ApprovalPolicyExecution;
 import com.flowforge.approval.repository.ApprovalPolicyExecutionRepository;
 import com.flowforge.common.event.FlowForgeNotificationEvent;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.notification.NotificationPriority;
 import com.flowforge.notification.NotificationType;
 import com.flowforge.request.RequestStatus;
@@ -110,7 +111,7 @@ public class TaskEngineListener {
             recordRequestActivity(request, event.instance().getInitiatedBy(),
                 "REQUEST_COMPLETED", "Workflow execution completed");
             if (request.getRequester() != null) {
-                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                     .organizationId(request.getOrganizationId())
                     .recipientUserId(request.getRequester().getId())
                     .recipientEmail(request.getRequester().getEmail())

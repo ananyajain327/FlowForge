@@ -147,7 +147,7 @@ public class InvitationService {
         log.info("Created invitation id={} email={} orgId={} role={} (deliveryMode=DEV_PREVIEW)",
             saved.getId(), saved.getEmail(), organizationId, role.getName());
 
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(organizationId)
             .recipientEmail(saved.getEmail())
             .recipientName(saved.getEmail())
@@ -162,7 +162,7 @@ public class InvitationService {
             .sendEmail(true)
             .build());
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(principal.getId())
             .actorName(invitedBy.getFullName())
@@ -301,7 +301,7 @@ public class InvitationService {
         invitationRepository.save(invitation);
 
         if (invitation.getInvitedBy() != null) {
-            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                 .organizationId(organization.getId())
                 .recipientUserId(invitation.getInvitedBy().getId())
                 .recipientEmail(invitation.getInvitedBy().getEmail())
@@ -316,7 +316,7 @@ public class InvitationService {
                 .build());
         }
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organization.getId())
             .actorUserId(savedUser.getId())
             .actorName(savedUser.getFullName())

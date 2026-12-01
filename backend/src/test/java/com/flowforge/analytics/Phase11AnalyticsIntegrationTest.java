@@ -34,6 +34,7 @@ import com.flowforge.workflow.dto.SlaConfigDto;
 import com.flowforge.workflow.dto.WorkflowRequest;
 import com.flowforge.workflow.dto.WorkflowStepDto;
 import com.flowforge.workflow.dto.WorkflowTransitionDto;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -198,12 +199,12 @@ class Phase11AnalyticsIntegrationTest {
                 .param("groupBy", "DAY")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.length()").value(nnGte(1)));
 
         mockMvc.perform(get("/api/v1/analytics/requests/status-distribution")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(2)));
+            .andExpect(jsonPath("$.data.length()").value(nnGte(2)));
 
         mockMvc.perform(get("/api/v1/analytics/requests/funnel")
                 .header("Authorization", "Bearer " + adminToken))
@@ -223,12 +224,12 @@ class Phase11AnalyticsIntegrationTest {
         mockMvc.perform(get("/api/v1/analytics/approvals/bottlenecks")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.length()").value(nnGte(1)));
 
         mockMvc.perform(get("/api/v1/analytics/approvals/stage-performance")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.length()").value(nnGte(1)));
 
         // Verify Workflow, Department, SLA, Escalation, Workload, Insights
         mockMvc.perform(get("/api/v1/analytics/workflows/performance")
@@ -255,12 +256,12 @@ class Phase11AnalyticsIntegrationTest {
         mockMvc.perform(get("/api/v1/analytics/workload/distribution")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.users.length()").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.users.length()").value(nnGte(1)));
 
         mockMvc.perform(get("/api/v1/analytics/insights")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.length()").value(nnGte(1)));
 
         // CSV Export & CSV Injection neutralization
         for (String type : List.of("requests", "workflows", "departments", "sla", "bottlenecks", "workload")) {
@@ -397,6 +398,11 @@ class Phase11AnalyticsIntegrationTest {
             .andExpect(status().isOk())
             .andReturn();
         return objectMapper.readTree(res.getResponse().getContentAsString()).path("data").path("accessToken").asText();
+    }
+
+    @NonNull
+    private static Matcher<Integer> nnGte(int min) {
+        return Objects.requireNonNull(greaterThanOrEqualTo(min));
     }
 
     @NonNull

@@ -9,6 +9,7 @@ import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.InvalidCredentialsException;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.SlugUtils;
 import com.flowforge.organization.Organization;
 import com.flowforge.organization.OrganizationRepository;
@@ -121,7 +122,7 @@ public class AuthenticationService {
         User user = userRepository.findByIdWithDetails(principal.getId())
             .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(principal.getOrganizationId())
             .actorUserId(principal.getId())
             .actorName(user.getFullName())
@@ -159,7 +160,7 @@ public class AuthenticationService {
                 revokedTokenRepository.save(revoked);
                 log.info("Revoked JWT jti={} for userId={}", jti, principal.getId());
             }
-            eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
                 .organizationId(principal.getOrganizationId())
                 .actorUserId(principal.getId())
                 .actorName(principal.getUsername())

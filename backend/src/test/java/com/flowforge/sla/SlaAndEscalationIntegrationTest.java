@@ -6,7 +6,6 @@ import com.flowforge.approval.dto.ApproveTaskRequest;
 import com.flowforge.approval.dto.DelegateTaskRequest;
 import com.flowforge.approval.dto.RequestInfoRequest;
 import com.flowforge.approval.dto.ResubmitRequestDto;
-import com.flowforge.common.util.NullSafe;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
 import com.flowforge.department.DepartmentStatus;

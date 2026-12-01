@@ -528,7 +528,7 @@ public class SlaMonitoringService {
         if (recipient == null) {
             return;
         }
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(record.getOrganizationId())
             .recipientUserId(recipient.getId())
             .recipientEmail(recipient.getEmail())
@@ -548,7 +548,7 @@ public class SlaMonitoringService {
     }
 
     private void publishSlaAudit(SlaTrackingRecord record, String action, String reason) {
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(record.getOrganizationId())
             .actorName("SYSTEM")
             .actorRole("SYSTEM")

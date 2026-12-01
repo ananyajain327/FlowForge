@@ -10,7 +10,6 @@ import com.flowforge.common.response.PageResponse;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.common.util.SlugUtils;
-import com.flowforge.department.Department;
 import com.flowforge.notification.NotificationPriority;
 import com.flowforge.notification.NotificationType;
 import com.flowforge.organization.Organization;
@@ -133,7 +132,7 @@ public class WorkflowService {
         log.info("Created workflow id={} code={} orgId={} by={}",
             savedWorkflow.getId(), savedWorkflow.getCode(), organizationId, actor.getId());
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(actor.getId())
             .actorName(actor.getFullName())
@@ -290,7 +289,7 @@ public class WorkflowService {
         log.info("Updated workflow id={} version={} status={} orgId={}",
             savedWorkflow.getId(), savedVersion.getVersionNumber(), savedVersion.getStatus(), organizationId);
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(principal.getId())
             .actorName(principal.getUsername())
@@ -315,7 +314,7 @@ public class WorkflowService {
             workflow.setStatus(WorkflowStatus.ARCHIVED);
             workflow.setUpdatedBy(findActor(organizationId, principal.getId()));
             workflowRepository.save(workflow);
-            eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
                 .organizationId(organizationId)
                 .actorUserId(principal.getId())
                 .actorName(principal.getUsername())
@@ -430,7 +429,7 @@ public class WorkflowService {
         workflow.setUpdatedBy(publisher);
         Workflow savedWorkflow = workflowRepository.save(workflow);
 
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(organizationId)
             .recipientUserId(publisher.getId())
             .recipientEmail(publisher.getEmail())
@@ -444,7 +443,7 @@ public class WorkflowService {
             .dedupKey("wf-pub:" + savedWorkflow.getId() + ":v" + savedPublished.getVersionNumber())
             .build());
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(publisher.getId())
             .actorName(publisher.getFullName())

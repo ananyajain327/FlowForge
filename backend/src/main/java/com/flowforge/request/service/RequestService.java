@@ -246,7 +246,7 @@ public class RequestService {
                 dto != null && dto.reason() != null ? dto.reason() : "Cancelled by user");
         }
 
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(req.getOrganizationId())
             .recipientUserId(req.getRequester().getId())
             .recipientEmail(req.getRequester().getEmail())
@@ -573,7 +573,7 @@ public class RequestService {
     }
 
     private void publishRequestSubmittedEvents(ServiceRequest req, User actor, CustomUserDetails principal) {
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(req.getOrganizationId())
             .recipientUserId(req.getRequester().getId())
             .recipientEmail(req.getRequester().getEmail())
@@ -603,7 +603,7 @@ public class RequestService {
         String newState,
         String reason
     ) {
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(req.getOrganizationId())
             .actorUserId(actor != null ? actor.getId() : null)
             .actorName(actor != null ? actor.getFullName() : null)

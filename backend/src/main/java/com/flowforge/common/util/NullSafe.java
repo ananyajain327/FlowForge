@@ -1,5 +1,6 @@
 package com.flowforge.common.util;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.lang.NonNull;
@@ -47,5 +48,11 @@ public final class NullSafe {
             throw new IllegalArgumentException("Expected non-null entity");
         }
         return value;
+    }
+
+    public static void publish(ApplicationEventPublisher publisher, Object event) {
+        if (publisher != null && event != null) {
+            publisher.publishEvent(event);
+        }
     }
 }

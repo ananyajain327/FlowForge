@@ -76,7 +76,7 @@ public class DepartmentService {
         department.setStatus(DepartmentStatus.ACTIVE);
 
         Department saved = departmentRepository.save(department);
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .departmentId(saved.getId())
             .departmentName(saved.getName())
@@ -169,7 +169,7 @@ public class DepartmentService {
         }
 
         Department saved = departmentRepository.save(department);
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .actorUserId(principal.getId())
             .actorName(principal.getUsername())
@@ -198,7 +198,7 @@ public class DepartmentService {
         DepartmentStatus prevStatus = department.getStatus();
         department.setStatus(request.status());
         Department saved = departmentRepository.save(department);
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(organizationId)
             .departmentId(saved.getId())
             .departmentName(saved.getName())

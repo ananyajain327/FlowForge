@@ -98,7 +98,7 @@ public class OrganizationService {
         }
 
         Organization saved = organizationRepository.save(org);
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(saved.getId())
             .action("ORGANIZATION_SETTINGS_UPDATED")
             .entityType("ORGANIZATION")

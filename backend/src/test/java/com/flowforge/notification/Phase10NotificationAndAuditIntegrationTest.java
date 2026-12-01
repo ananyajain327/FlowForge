@@ -47,6 +47,7 @@ import com.flowforge.workflow.dto.WorkflowRequest;
 import com.flowforge.workflow.dto.WorkflowStepDto;
 import com.flowforge.workflow.dto.WorkflowTransitionDto;
 import jakarta.mail.internet.MimeMessage;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,7 +77,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -200,7 +200,7 @@ class Phase10NotificationAndAuditIntegrationTest {
         mockMvc.perform(get("/api/v1/notifications/unread-count")
                 .header("Authorization", "Bearer " + approverToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.unreadCount").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.unreadCount").value(nnGte(1)));
 
         // Fetch taskId from approver's inbox
         MvcResult inboxRes = mockMvc.perform(get("/api/v1/tasks/my-inbox")
@@ -223,7 +223,7 @@ class Phase10NotificationAndAuditIntegrationTest {
                 .param("type", "ESCALATION")
                 .header("Authorization", "Bearer " + login(manager.getEmail())))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.totalElements").value(nnGte(1)));
 
         // Approver approves task -> Requester receives REQUEST_APPROVED
         mockMvc.perform(post("/api/v1/tasks/" + taskId + "/approve")
@@ -236,7 +236,7 @@ class Phase10NotificationAndAuditIntegrationTest {
                 .param("type", "REQUEST_APPROVED")
                 .header("Authorization", "Bearer " + requesterToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.totalElements").value(nnGte(1)));
 
         // Verify email delivery jobs were queued cleanly via EmailTemplateService
         assertTrue(emailJobRepository.count() >= 1);
@@ -245,12 +245,12 @@ class Phase10NotificationAndAuditIntegrationTest {
         mockMvc.perform(get("/api/v1/audit-logs")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(greaterThanOrEqualTo(5)));
+            .andExpect(jsonPath("$.data.totalElements").value(nnGte(5)));
 
         mockMvc.perform(get("/api/v1/audit-logs/statistics")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalEvents").value(greaterThanOrEqualTo(5)));
+            .andExpect(jsonPath("$.data.totalEvents").value(nnGte(5)));
 
         mockMvc.perform(get("/api/v1/audit-logs/verify-integrity")
                 .header("Authorization", "Bearer " + adminToken))
@@ -365,9 +365,9 @@ class Phase10NotificationAndAuditIntegrationTest {
             emailJobRepository.findById(NullSafe.uuid(job1.getId())).orElseThrow().getStatus());
 
         // Enabled mode with failing SMTP -> RETRYING then FAILED after maxRetries
-        MimeMessage mime = mock(MimeMessage.class);
+        MimeMessage mime = Objects.requireNonNull(mock(MimeMessage.class));
         when(javaMailSender.createMimeMessage()).thenReturn(mime);
-        doThrow(new MailSendException("SMTP unreachable")).when(javaMailSender).send(any(MimeMessage.class));
+        doThrow(new MailSendException("SMTP unreachable")).when(javaMailSender).send(mime);
 
         mailProperties.setEnabled(true);
         mailProperties.setMaxRetries(2);
@@ -389,7 +389,7 @@ class Phase10NotificationAndAuditIntegrationTest {
             .andExpect(status().isForbidden());
 
         // Admin retries failed job when SMTP recovers -> SENT
-        doNothing().when(javaMailSender).send(any(MimeMessage.class));
+        doNothing().when(javaMailSender).send(mime);
         mockMvc.perform(post("/api/v1/email-delivery/" + job1.getId() + "/retry")
                 .header("Authorization", "Bearer " + adminToken))
             .andExpect(status().isOk())
@@ -478,7 +478,7 @@ class Phase10NotificationAndAuditIntegrationTest {
                 .param("type", "REQUEST_REJECTED")
                 .header("Authorization", "Bearer " + requesterToken))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(greaterThanOrEqualTo(1)));
+            .andExpect(jsonPath("$.data.totalElements").value(nnGte(1)));
     }
 
     private UUID createAndPublishApprovalWorkflow() throws Exception {
@@ -542,6 +542,11 @@ class Phase10NotificationAndAuditIntegrationTest {
     private UUID extractId(MvcResult result) throws Exception {
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
         return UUID.fromString(root.path("data").path("id").asText());
+    }
+
+    @NonNull
+    private static Matcher<Integer> nnGte(int min) {
+        return Objects.requireNonNull(greaterThanOrEqualTo(min));
     }
 
     @NonNull

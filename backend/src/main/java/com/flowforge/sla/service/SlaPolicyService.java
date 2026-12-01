@@ -242,7 +242,7 @@ public class SlaPolicyService {
     }
 
     private void publishPolicyAudit(CustomUserDetails principal, SlaPolicy policy, String action) {
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(policy.getOrganizationId())
             .actorUserId(principal.getId())
             .actorName(principal.getUsername())

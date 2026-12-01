@@ -129,7 +129,7 @@ public class ApprovalService {
         publishApprovalAudit(task, actor, principal, "APPROVED", req != null ? req.comments() : null);
         if (task.getRequest() != null && task.getRequest().getRequester() != null) {
             ServiceRequest sr = task.getRequest();
-            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                 .organizationId(sr.getOrganizationId())
                 .recipientUserId(sr.getRequester().getId())
                 .recipientEmail(sr.getRequester().getEmail())
@@ -223,7 +223,7 @@ public class ApprovalService {
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "REQUEST_REJECTED", "Rejected by " + actor.getFullName() + ": " + req.reason());
             if (sr.getRequester() != null) {
-                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                     .organizationId(sr.getOrganizationId())
                     .recipientUserId(sr.getRequester().getId())
                     .recipientEmail(sr.getRequester().getEmail())
@@ -289,7 +289,7 @@ public class ApprovalService {
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "SENT_BACK", "Sent back for changes: " + req.reason());
             if (sr.getRequester() != null) {
-                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                     .organizationId(sr.getOrganizationId())
                     .recipientUserId(sr.getRequester().getId())
                     .recipientEmail(sr.getRequester().getEmail())
@@ -382,7 +382,7 @@ public class ApprovalService {
         recordTaskActivity(task, actor, "TASK_DELEGATED",
             "Delegated from " + actor.getFullName() + " to " + target.getFullName());
 
-        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(orgId)
             .recipientUserId(target.getId())
             .recipientEmail(target.getEmail())
@@ -445,7 +445,7 @@ public class ApprovalService {
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "INFORMATION_REQUESTED", "Information requested: " + req.reason());
             if (sr.getRequester() != null) {
-                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
                     .organizationId(sr.getOrganizationId())
                     .recipientUserId(sr.getRequester().getId())
                     .recipientEmail(sr.getRequester().getEmail())
@@ -528,7 +528,7 @@ public class ApprovalService {
             wasSentBack
         );
 
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(orgId)
             .actorUserId(actor.getId())
             .actorName(actor.getFullName())
@@ -820,7 +820,7 @@ public class ApprovalService {
         String action,
         String reason
     ) {
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(task.getOrganizationId())
             .actorUserId(actor != null ? actor.getId() : null)
             .actorName(actor != null ? actor.getFullName() : null)

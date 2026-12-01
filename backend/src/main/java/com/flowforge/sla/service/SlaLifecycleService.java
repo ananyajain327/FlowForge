@@ -2,6 +2,7 @@ package com.flowforge.sla.service;
 
 import com.flowforge.audit.AuditOutcome;
 import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.util.NullSafe;
 import com.flowforge.sla.SlaDurationUnit;
 import com.flowforge.sla.SlaEventType;
 import com.flowforge.sla.SlaStatus;
@@ -242,7 +243,7 @@ public class SlaLifecycleService {
     }
 
     private void publishLifecycleAudit(SlaTrackingRecord record, String action, String reason) {
-        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(record.getOrganizationId())
             .actorName("SYSTEM")
             .actorRole("SYSTEM")
