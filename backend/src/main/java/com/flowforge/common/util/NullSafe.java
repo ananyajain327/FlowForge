@@ -41,4 +41,11 @@ public final class NullSafe {
         }
         return value;
     }
+
+    public static @NonNull <T> T entity(T value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Expected non-null entity");
+        }
+        return value;
+    }
 }

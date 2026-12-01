@@ -1,5 +1,8 @@
 package com.flowforge.workflow;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
@@ -7,6 +10,9 @@ import com.flowforge.common.response.PageResponse;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.common.util.SlugUtils;
+import com.flowforge.department.Department;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.organization.Organization;
 import com.flowforge.organization.OrganizationRepository;
 import com.flowforge.security.CustomUserDetails;
@@ -31,6 +37,7 @@ import com.flowforge.workflow.dto.WorkflowVersionResponse;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -74,6 +81,7 @@ public class WorkflowService {
     private final WorkflowValidationService validationService;
     private final WorkflowJsonMapper jsonMapper;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public WorkflowResponse createWorkflow(CustomUserDetails principal, WorkflowRequest request) {
@@ -124,6 +132,19 @@ public class WorkflowService {
 
         log.info("Created workflow id={} code={} orgId={} by={}",
             savedWorkflow.getId(), savedWorkflow.getCode(), organizationId, actor.getId());
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(actor.getId())
+            .actorName(actor.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .action("WORKFLOW_CREATED")
+            .entityType("WORKFLOW")
+            .entityId(savedWorkflow.getId().toString())
+            .entityDisplay(savedWorkflow.getName() + " (" + savedWorkflow.getCode() + ")")
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("status=DRAFT,version=1")
+            .build());
 
         return buildWorkflowResponse(savedWorkflow, savedVersion);
     }
@@ -268,6 +289,20 @@ public class WorkflowService {
 
         log.info("Updated workflow id={} version={} status={} orgId={}",
             savedWorkflow.getId(), savedVersion.getVersionNumber(), savedVersion.getStatus(), organizationId);
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(principal.getId())
+            .actorName(principal.getUsername())
+            .actorRole(principal.getAuthorities().toString())
+            .action("WORKFLOW_MODIFIED")
+            .entityType("WORKFLOW")
+            .entityId(savedWorkflow.getId().toString())
+            .entityDisplay(savedWorkflow.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("version=" + savedVersion.getVersionNumber())
+            .build());
+
         return buildWorkflowResponse(savedWorkflow, savedVersion);
     }
 
@@ -280,6 +315,18 @@ public class WorkflowService {
             workflow.setStatus(WorkflowStatus.ARCHIVED);
             workflow.setUpdatedBy(findActor(organizationId, principal.getId()));
             workflowRepository.save(workflow);
+            eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+                .organizationId(organizationId)
+                .actorUserId(principal.getId())
+                .actorName(principal.getUsername())
+                .actorRole(principal.getAuthorities().toString())
+                .action("WORKFLOW_ARCHIVED")
+                .entityType("WORKFLOW")
+                .entityId(workflow.getId().toString())
+                .entityDisplay(workflow.getName())
+                .outcome(AuditOutcome.SUCCESS)
+                .newState("status=ARCHIVED")
+                .build());
             log.info("Archived previously published workflow id={} via delete request orgId={}", workflowId, organizationId);
             return;
         }
@@ -382,6 +429,33 @@ public class WorkflowService {
         workflow.setPublishedVersionNumber(savedPublished.getVersionNumber());
         workflow.setUpdatedBy(publisher);
         Workflow savedWorkflow = workflowRepository.save(workflow);
+
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(organizationId)
+            .recipientUserId(publisher.getId())
+            .recipientEmail(publisher.getEmail())
+            .recipientName(publisher.getFullName())
+            .type(NotificationType.WORKFLOW_PUBLISHED)
+            .priority(NotificationPriority.NORMAL)
+            .title("Workflow published: " + savedWorkflow.getName())
+            .message("Version " + savedPublished.getVersionNumber() + " of " + savedWorkflow.getName() + " is now published and ready for requests.")
+            .relatedWorkflowId(savedWorkflow.getId())
+            .actionUrl("/pages/workflows.html")
+            .dedupKey("wf-pub:" + savedWorkflow.getId() + ":v" + savedPublished.getVersionNumber())
+            .build());
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(publisher.getId())
+            .actorName(publisher.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .action("WORKFLOW_PUBLISHED")
+            .entityType("WORKFLOW")
+            .entityId(savedWorkflow.getId().toString())
+            .entityDisplay(savedWorkflow.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("status=PUBLISHED,version=" + savedPublished.getVersionNumber())
+            .build());
 
         log.info("Published workflow id={} version={} by={} orgId={}",
             savedWorkflow.getId(), savedPublished.getVersionNumber(), publisher.getId(), organizationId);

@@ -1,10 +1,15 @@
 package com.flowforge.sla.service;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.security.CustomUserDetails;
 import com.flowforge.sla.EscalationTargetType;
 import com.flowforge.sla.SlaEventType;
@@ -35,6 +40,7 @@ import com.flowforge.user.User;
 import com.flowforge.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -84,6 +90,7 @@ public class SlaMonitoringService {
     private final TaskActivityRepository taskActivityRepository;
     private final UserRepository userRepository;
     private final PlatformTransactionManager transactionManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Evaluates all monitorable SLA records in isolated per-record transactions.
@@ -125,6 +132,11 @@ public class SlaMonitoringService {
             record.setUpdatedAt(now);
             recordRepository.save(record);
             saveEvent(record, SlaEventType.BREACHED, "SLA deadline breached (due " + record.getDueAt() + ")", now);
+            publishSlaNotification(record, NotificationType.SLA_BREACH, NotificationPriority.CRITICAL,
+                "SLA breached: " + record.getTask().getTaskNumber(),
+                "SLA deadline breached for task \"" + record.getTask().getTitle() + "\".",
+                "SLA_BREACH", "sla-breach:" + record.getId(), record.getAssignedUser());
+            publishSlaAudit(record, "SLA_BREACHED", "SLA deadline breached");
             changed = true;
         } else if (record.getStatus() == SlaStatus.ACTIVE
             && !now.isBefore(record.getWarningAt())
@@ -134,6 +146,11 @@ public class SlaMonitoringService {
             record.setUpdatedAt(now);
             recordRepository.save(record);
             saveEvent(record, SlaEventType.WARNING, "SLA warning threshold reached", now);
+            publishSlaNotification(record, NotificationType.SLA_WARNING, NotificationPriority.HIGH,
+                "SLA warning: " + record.getTask().getTaskNumber(),
+                "Task \"" + record.getTask().getTitle() + "\" is approaching its SLA deadline.",
+                "SLA_WARNING", "sla-warning:" + record.getId(), record.getAssignedUser());
+            publishSlaAudit(record, "SLA_WARNING", "SLA warning threshold reached");
             changed = true;
         }
 
@@ -183,6 +200,13 @@ public class SlaMonitoringService {
                 recordRepository.save(record);
 
                 saveEvent(record, SlaEventType.ESCALATED, esc.getNotes(), now);
+                if (targetUser != null) {
+                    publishSlaNotification(record, NotificationType.ESCALATION, NotificationPriority.CRITICAL,
+                        "Task escalated (L" + rule.getEscalationLevel() + "): " + record.getTask().getTaskNumber(),
+                        esc.getNotes(),
+                        "ESCALATION", "sla-esc:" + record.getId() + ":L" + rule.getEscalationLevel(), targetUser);
+                }
+                publishSlaAudit(record, "ESCALATION_TRIGGERED", esc.getNotes());
 
                 if (rule.isReassignTask() && targetUser != null) {
                     WorkflowTask task = record.getTask();
@@ -489,5 +513,52 @@ public class SlaMonitoringService {
             e.getNotes(),
             e.getEscalatedAt()
         );
+    }
+
+    private void publishSlaNotification(
+        SlaTrackingRecord record,
+        NotificationType type,
+        NotificationPriority priority,
+        String title,
+        String message,
+        String emailTemplate,
+        String dedupKey,
+        User recipient
+    ) {
+        if (recipient == null) {
+            return;
+        }
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(record.getOrganizationId())
+            .recipientUserId(recipient.getId())
+            .recipientEmail(recipient.getEmail())
+            .recipientName(recipient.getFullName())
+            .type(type)
+            .priority(priority)
+            .title(title)
+            .message(message)
+            .relatedRequestId(record.getRequest() != null ? record.getRequest().getId() : null)
+            .relatedTaskId(record.getTask() != null ? record.getTask().getId() : null)
+            .actionUrl("/pages/task-detail.html?id=" + record.getTask().getId())
+            .emailTemplate(emailTemplate)
+            .emailSubject("[FlowForge] " + title)
+            .dedupKey(dedupKey)
+            .sendEmail(true)
+            .build());
+    }
+
+    private void publishSlaAudit(SlaTrackingRecord record, String action, String reason) {
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(record.getOrganizationId())
+            .actorName("SYSTEM")
+            .actorRole("SYSTEM")
+            .action(action)
+            .entityType("SLA")
+            .entityId(record.getId().toString())
+            .entityDisplay(record.getTask() != null ? record.getTask().getTaskNumber() : record.getId().toString())
+            .outcome(AuditOutcome.SUCCESS)
+            .reason(reason)
+            .newState(record.getStatus() != null ? record.getStatus().name() : null)
+            .build());
     }
 }

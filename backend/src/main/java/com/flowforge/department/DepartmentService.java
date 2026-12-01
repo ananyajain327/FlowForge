@@ -1,5 +1,7 @@
 package com.flowforge.department;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
@@ -21,6 +23,7 @@ import com.flowforge.user.UserRepository;
 import com.flowforge.user.dto.UserResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -50,6 +53,7 @@ public class DepartmentService {
     private final DepartmentRepository departmentRepository;
     private final OrganizationRepository organizationRepository;
     private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public DepartmentResponse createDepartment(UUID organizationId, CreateDepartmentRequest request) {
@@ -72,6 +76,17 @@ public class DepartmentService {
         department.setStatus(DepartmentStatus.ACTIVE);
 
         Department saved = departmentRepository.save(department);
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .departmentId(saved.getId())
+            .departmentName(saved.getName())
+            .action("DEPARTMENT_CREATED")
+            .entityType("DEPARTMENT")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("code=" + saved.getCode() + ",status=" + saved.getStatus())
+            .build());
         log.info("Created department id={} name={} orgId={}", saved.getId(), saved.getName(), organizationId);
         return toResponse(saved, 0L);
     }
@@ -154,6 +169,20 @@ public class DepartmentService {
         }
 
         Department saved = departmentRepository.save(department);
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(principal.getId())
+            .actorName(principal.getUsername())
+            .actorRole(principal.getAuthorities().toString())
+            .departmentId(saved.getId())
+            .departmentName(saved.getName())
+            .action("DEPARTMENT_UPDATED")
+            .entityType("DEPARTMENT")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("code=" + saved.getCode())
+            .build());
         long userCount = userRepository.countByOrganizationIdAndDepartmentId(organizationId, departmentId);
         log.info("Updated department id={} orgId={} by userId={}", departmentId, organizationId, principal.getId());
         return toResponse(saved, userCount);
@@ -166,8 +195,21 @@ public class DepartmentService {
         UpdateDepartmentStatusRequest request
     ) {
         Department department = findDepartmentInOrg(organizationId, departmentId);
+        DepartmentStatus prevStatus = department.getStatus();
         department.setStatus(request.status());
         Department saved = departmentRepository.save(department);
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .departmentId(saved.getId())
+            .departmentName(saved.getName())
+            .action("DEPARTMENT_STATUS_CHANGED")
+            .entityType("DEPARTMENT")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .previousState(prevStatus != null ? prevStatus.name() : null)
+            .newState(saved.getStatus().name())
+            .build());
         long userCount = userRepository.countByOrganizationIdAndDepartmentId(organizationId, departmentId);
         log.info("Updated department status id={} status={} orgId={}", departmentId, request.status(), organizationId);
         return toResponse(saved, userCount);

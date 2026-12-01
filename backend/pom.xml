@@ -89,6 +89,12 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Spring Boot Mail (Phase 10) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Lombok (optional boilerplate reduction) -->
         <dependency>
             <groupId>org.projectlombok</groupId>

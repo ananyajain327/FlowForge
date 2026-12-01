@@ -1,6 +1,9 @@
 package com.flowforge.invitation;
 
+import com.flowforge.audit.AuditOutcome;
 import com.flowforge.auth.dto.AuthResponse;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
@@ -10,6 +13,8 @@ import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
 import com.flowforge.department.DepartmentStatus;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.invitation.dto.AcceptInvitationRequest;
 import com.flowforge.invitation.dto.CreateInvitationRequest;
 import com.flowforge.invitation.dto.InvitationResponse;
@@ -28,6 +33,7 @@ import com.flowforge.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -67,6 +73,7 @@ public class InvitationService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${flowforge.invitation.expiration-hours:72}")
     private long expirationHours;
@@ -139,6 +146,36 @@ public class InvitationService {
         String devLink = buildDevInvitationLink(rawToken);
         log.info("Created invitation id={} email={} orgId={} role={} (deliveryMode=DEV_PREVIEW)",
             saved.getId(), saved.getEmail(), organizationId, role.getName());
+
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(organizationId)
+            .recipientEmail(saved.getEmail())
+            .recipientName(saved.getEmail())
+            .type(NotificationType.USER_INVITED)
+            .priority(NotificationPriority.NORMAL)
+            .title("You are invited to join " + organization.getName())
+            .message("You have been invited as " + role.getName().name() + ". Use the link below to activate your account.")
+            .actionUrl(devLink)
+            .emailTemplate("INVITATION")
+            .emailSubject("Invitation to join " + organization.getName() + " on FlowForge")
+            .dedupKey("invite:" + saved.getId())
+            .sendEmail(true)
+            .build());
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(principal.getId())
+            .actorName(invitedBy.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .departmentId(department != null ? department.getId() : null)
+            .departmentName(department != null ? department.getName() : null)
+            .action("USER_INVITED")
+            .entityType("INVITATION")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("role=" + role.getName().name())
+            .build());
 
         return toResponse(saved, "DEV_PREVIEW", devLink, rawToken);
     }
@@ -262,6 +299,36 @@ public class InvitationService {
         invitation.setStatus(InvitationStatus.ACCEPTED);
         invitation.setAcceptedAt(Instant.now());
         invitationRepository.save(invitation);
+
+        if (invitation.getInvitedBy() != null) {
+            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                .organizationId(organization.getId())
+                .recipientUserId(invitation.getInvitedBy().getId())
+                .recipientEmail(invitation.getInvitedBy().getEmail())
+                .recipientName(invitation.getInvitedBy().getFullName())
+                .type(NotificationType.USER_INVITATION_ACCEPTED)
+                .priority(NotificationPriority.NORMAL)
+                .title("Invitation accepted")
+                .message(savedUser.getFullName() + " (" + savedUser.getEmail() + ") accepted your invitation.")
+                .actionUrl("/pages/users.html")
+                .dedupKey("invite-accepted:" + invitation.getId())
+                .sendEmail(true)
+                .build());
+        }
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organization.getId())
+            .actorUserId(savedUser.getId())
+            .actorName(savedUser.getFullName())
+            .actorRole(assignedRole.getName().name())
+            .departmentId(department != null ? department.getId() : null)
+            .departmentName(department != null ? department.getName() : null)
+            .action("INVITATION_ACCEPTED")
+            .entityType("USER")
+            .entityId(savedUser.getId().toString())
+            .entityDisplay(savedUser.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .build());
 
         log.info("Accepted invitation id={} created userId={} orgId={} role={}",
             invitation.getId(), savedUser.getId(), organization.getId(), assignedRole.getName());

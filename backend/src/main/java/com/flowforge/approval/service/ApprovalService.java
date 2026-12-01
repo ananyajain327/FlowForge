@@ -20,10 +20,15 @@ import com.flowforge.approval.repository.ApprovalDelegationRepository;
 import com.flowforge.approval.repository.ApprovalPolicyExecutionRepository;
 import com.flowforge.approval.repository.ApprovalRecordRepository;
 import com.flowforge.approval.repository.RequestRevisionRepository;
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.util.NullSafe;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.request.RequestStatus;
 import com.flowforge.request.entity.RequestActivity;
 import com.flowforge.request.entity.ServiceRequest;
@@ -52,6 +57,7 @@ import com.flowforge.workflowengine.entity.WorkflowInstanceData;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
 import com.flowforge.workflowengine.service.WorkflowExecutionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +94,7 @@ public class ApprovalService {
     private final TaskService taskService;
     private final SlaLifecycleService slaLifecycleService;
     private final WorkflowJsonMapper workflowJsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public TaskApprovalDetailsResponse approveTask(
@@ -118,6 +125,28 @@ public class ApprovalService {
             now
         );
         approvalRecordRepository.save(Objects.requireNonNull(record));
+
+        publishApprovalAudit(task, actor, principal, "APPROVED", req != null ? req.comments() : null);
+        if (task.getRequest() != null && task.getRequest().getRequester() != null) {
+            ServiceRequest sr = task.getRequest();
+            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                .organizationId(sr.getOrganizationId())
+                .recipientUserId(sr.getRequester().getId())
+                .recipientEmail(sr.getRequester().getEmail())
+                .recipientName(sr.getRequester().getFullName())
+                .type(NotificationType.REQUEST_APPROVED)
+                .priority(NotificationPriority.NORMAL)
+                .title("Task approved: " + sr.getRequestNumber())
+                .message(actor.getFullName() + " approved \"" + task.getTitle() + "\" for request " + sr.getRequestNumber() + ".")
+                .relatedRequestId(sr.getId())
+                .relatedTaskId(task.getId())
+                .actionUrl("/pages/request-detail.html?id=" + sr.getId())
+                .emailTemplate("REQUEST_STATUS_UPDATE")
+                .emailSubject("[FlowForge] Approved: " + sr.getRequestNumber())
+                .dedupKey("task-approved:" + task.getId() + ":" + actor.getId())
+                .sendEmail(true)
+                .build());
+        }
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -193,7 +222,27 @@ public class ApprovalService {
             sr.setCompletedAt(now);
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "REQUEST_REJECTED", "Rejected by " + actor.getFullName() + ": " + req.reason());
+            if (sr.getRequester() != null) {
+                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                    .organizationId(sr.getOrganizationId())
+                    .recipientUserId(sr.getRequester().getId())
+                    .recipientEmail(sr.getRequester().getEmail())
+                    .recipientName(sr.getRequester().getFullName())
+                    .type(NotificationType.REQUEST_REJECTED)
+                    .priority(NotificationPriority.HIGH)
+                    .title("Request rejected: " + sr.getRequestNumber())
+                    .message("Your request \"" + sr.getTitle() + "\" was rejected by " + actor.getFullName() + ". Reason: " + req.reason())
+                    .relatedRequestId(sr.getId())
+                    .relatedTaskId(task.getId())
+                    .actionUrl("/pages/request-detail.html?id=" + sr.getId())
+                    .emailTemplate("REQUEST_REJECTED")
+                    .emailSubject("[FlowForge] Request Rejected: " + sr.getRequestNumber())
+                    .dedupKey("req-rejected:" + sr.getId() + ":" + task.getId())
+                    .sendEmail(true)
+                    .build());
+            }
         }
+        publishApprovalAudit(task, actor, principal, "REJECTED", req.reason());
 
         return getTaskApprovalDetails(principal, taskId);
     }
@@ -239,7 +288,27 @@ public class ApprovalService {
             sr.setStatus(RequestStatus.CHANGES_REQUESTED);
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "SENT_BACK", "Sent back for changes: " + req.reason());
+            if (sr.getRequester() != null) {
+                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                    .organizationId(sr.getOrganizationId())
+                    .recipientUserId(sr.getRequester().getId())
+                    .recipientEmail(sr.getRequester().getEmail())
+                    .recipientName(sr.getRequester().getFullName())
+                    .type(NotificationType.REQUEST_SENT_BACK)
+                    .priority(NotificationPriority.HIGH)
+                    .title("Corrections requested: " + sr.getRequestNumber())
+                    .message(actor.getFullName() + " sent back \"" + sr.getTitle() + "\" for corrections: " + req.reason())
+                    .relatedRequestId(sr.getId())
+                    .relatedTaskId(task.getId())
+                    .actionUrl("/pages/request-detail.html?id=" + sr.getId())
+                    .emailTemplate("CORRECTIONS_REQUESTED")
+                    .emailSubject("[FlowForge] Corrections Requested: " + sr.getRequestNumber())
+                    .dedupKey("req-sentback:" + sr.getId() + ":" + task.getId())
+                    .sendEmail(true)
+                    .build());
+            }
         }
+        publishApprovalAudit(task, actor, principal, "SENT_BACK", req.reason());
 
         return getTaskApprovalDetails(principal, taskId);
     }
@@ -313,6 +382,24 @@ public class ApprovalService {
         recordTaskActivity(task, actor, "TASK_DELEGATED",
             "Delegated from " + actor.getFullName() + " to " + target.getFullName());
 
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(orgId)
+            .recipientUserId(target.getId())
+            .recipientEmail(target.getEmail())
+            .recipientName(target.getFullName())
+            .type(NotificationType.TASK_DELEGATED)
+            .priority(NotificationPriority.HIGH)
+            .title("Task delegated to you: " + task.getTaskNumber())
+            .message(actor.getFullName() + " delegated \"" + task.getTitle() + "\" to you. Reason: " + req.reason())
+            .relatedRequestId(task.getRequest() != null ? task.getRequest().getId() : null)
+            .relatedTaskId(task.getId())
+            .actionUrl("/pages/task-detail.html?id=" + task.getId())
+            .emailTemplate("TASK_ASSIGNED")
+            .emailSubject("[FlowForge] Task Delegated: " + task.getTaskNumber())
+            .sendEmail(true)
+            .build());
+        publishApprovalAudit(task, actor, principal, "DELEGATED", "Delegated to " + target.getEmail() + ": " + req.reason());
+
         return getTaskApprovalDetails(principal, taskId);
     }
 
@@ -357,7 +444,26 @@ public class ApprovalService {
             sr.setStatus(RequestStatus.INFORMATION_REQUESTED);
             requestRepository.save(sr);
             recordRequestActivity(sr, actor, "INFORMATION_REQUESTED", "Information requested: " + req.reason());
+            if (sr.getRequester() != null) {
+                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                    .organizationId(sr.getOrganizationId())
+                    .recipientUserId(sr.getRequester().getId())
+                    .recipientEmail(sr.getRequester().getEmail())
+                    .recipientName(sr.getRequester().getFullName())
+                    .type(NotificationType.REQUEST_INFORMATION_REQUIRED)
+                    .priority(NotificationPriority.HIGH)
+                    .title("Additional information required: " + sr.getRequestNumber())
+                    .message(actor.getFullName() + " requested additional information for \"" + sr.getTitle() + "\": " + req.reason())
+                    .relatedRequestId(sr.getId())
+                    .relatedTaskId(task.getId())
+                    .actionUrl("/pages/request-detail.html?id=" + sr.getId())
+                    .emailTemplate("CORRECTIONS_REQUESTED")
+                    .emailSubject("[FlowForge] Information Required: " + sr.getRequestNumber())
+                    .sendEmail(true)
+                    .build());
+            }
         }
+        publishApprovalAudit(task, actor, principal, "INFO_REQUESTED", req.reason());
 
         return getTaskApprovalDetails(principal, taskId);
     }
@@ -421,6 +527,22 @@ public class ApprovalService {
             dto != null ? dto.notes() : null,
             wasSentBack
         );
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(orgId)
+            .actorUserId(actor.getId())
+            .actorName(actor.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .departmentId(sr.getDepartment() != null ? sr.getDepartment().getId() : null)
+            .departmentName(sr.getDepartment() != null ? sr.getDepartment().getName() : null)
+            .action("REQUEST_RESUBMITTED")
+            .entityType("REQUEST")
+            .entityId(sr.getId().toString())
+            .entityDisplay(sr.getRequestNumber() + " - " + sr.getTitle())
+            .outcome(AuditOutcome.SUCCESS)
+            .reason(dto != null ? dto.notes() : null)
+            .newState("WAITING_FOR_APPROVAL")
+            .build());
 
         sr.setStatus(RequestStatus.WAITING_FOR_APPROVAL);
         requestRepository.save(sr);
@@ -689,5 +811,29 @@ public class ApprovalService {
             r.getDelegatedTo() != null ? r.getDelegatedTo().getFullName() : null,
             r.getDecidedAt()
         );
+    }
+
+    private void publishApprovalAudit(
+        WorkflowTask task,
+        User actor,
+        CustomUserDetails principal,
+        String action,
+        String reason
+    ) {
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(task.getOrganizationId())
+            .actorUserId(actor != null ? actor.getId() : null)
+            .actorName(actor != null ? actor.getFullName() : null)
+            .actorRole(principal != null ? principal.getAuthorities().toString() : null)
+            .departmentId(task.getAssignedDepartment() != null ? task.getAssignedDepartment().getId() : null)
+            .departmentName(task.getAssignedDepartment() != null ? task.getAssignedDepartment().getName() : null)
+            .action("APPROVAL_" + action)
+            .entityType("TASK")
+            .entityId(task.getId().toString())
+            .entityDisplay(task.getTaskNumber() + " - " + task.getTitle())
+            .outcome(AuditOutcome.SUCCESS)
+            .reason(reason)
+            .newState(action)
+            .build());
     }
 }

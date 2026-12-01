@@ -8,6 +8,8 @@ window.FlowShell = (() => {
       label: "Workspace",
       items: [
         { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "grid" },
+        { id: "notifications", label: "Notifications", href: "notifications.html", icon: "bell" },
+        { id: "notification-settings", label: "Notification Settings", href: "notification-settings.html", icon: "sliders" },
         { id: "profile", label: "My Profile", href: "profile.html", icon: "user" },
         { id: "components", label: "UI Design System", href: "components.html", icon: "layers", pill: "UI Kit" }
       ]
@@ -35,7 +37,7 @@ window.FlowShell = (() => {
       label: "Insights & Admin",
       items: [
         { id: "analytics", label: "Analytics", href: "module-preview.html?module=analytics", icon: "bar-chart" },
-        { id: "audit", label: "Audit Logs", href: "module-preview.html?module=audit", icon: "shield" },
+        { id: "audit", label: "Audit Logs", href: "audit-logs.html", icon: "shield", roles: ["ADMIN"] },
         { id: "ai", label: "AI Copilot", href: "module-preview.html?module=ai", icon: "sparkles" }
       ]
     }
@@ -74,7 +76,9 @@ window.FlowShell = (() => {
       building: '<rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><path d="M9 22v-4h6v4"></path><path d="M8 6h.01"></path><path d="M16 6h.01"></path><path d="M12 6h.01"></path><path d="M12 10h.01"></path><path d="M12 14h.01"></path><path d="M16 10h.01"></path><path d="M16 14h.01"></path><path d="M8 10h.01"></path><path d="M8 14h.01"></path>',
       briefcase: '<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>',
       mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline>',
-      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>'
+      copy: '<rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
+      bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
+      sliders: '<line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line>'
     };
     const path = icons[name] || icons.grid;
     return `<svg class="ff-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
@@ -162,7 +166,7 @@ window.FlowShell = (() => {
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
               <div class="fw-semibold text-white" data-ff-user-org></div>
-              <div>Phase 5 • Workflow Builder</div>
+              <div>Phase 10 • Notifications &amp; Audit</div>
             </div>
           </div>
         </aside>
@@ -196,21 +200,23 @@ window.FlowShell = (() => {
             <span class="ff-badge ff-badge-teal ff-role-badge-topbar" data-ff-role-label></span>
 
             <div class="dropdown">
-              <button class="ff-icon-btn" type="button" id="ff-notif-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+              <button class="ff-icon-btn position-relative" type="button" id="ff-notif-btn" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
                   <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                 </svg>
-                <span class="ff-notif-dot" id="ff-notif-dot"></span>
+                <span class="ff-notif-dot" id="ff-notif-dot" style="display:none;"></span>
+                <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" id="ff-notif-badge" style="font-size:0.62rem;">0</span>
               </button>
               <div class="dropdown-menu dropdown-menu-end ff-dropdown-menu ff-notif-menu" aria-labelledby="ff-notif-btn">
                 <div class="d-flex align-items-center justify-content-between px-2 py-1 border-bottom mb-1">
-                  <span class="fw-bold small">Notifications (Preview)</span>
+                  <span class="fw-bold small">Notifications</span>
                   <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="ff-mark-all-read">Mark all read</button>
                 </div>
                 <div id="ff-notif-list"></div>
-                <div class="pt-1 text-center border-top mt-1">
-                  <a class="small fw-semibold" href="module-preview.html?module=notifications">Open Notification Center →</a>
+                <div class="pt-1 d-flex justify-content-between px-2 border-top mt-1">
+                  <a class="small fw-semibold text-decoration-none" href="notifications.html">Notification Center →</a>
+                  <a class="small text-secondary text-decoration-none" href="notification-settings.html">Settings</a>
                 </div>
               </div>
             </div>
@@ -324,8 +330,19 @@ window.FlowShell = (() => {
       window.FlowAuth.logout("login.html");
     });
 
-    document.getElementById("ff-mark-all-read")?.addEventListener("click", (e) => {
+    document.getElementById("ff-mark-all-read")?.addEventListener("click", async (e) => {
       e.stopPropagation();
+      if (window.FlowAuth?.isAuthenticated() && window.FlowApi?.markAllNotificationsRead) {
+        try {
+          await window.FlowApi.markAllNotificationsRead();
+          await renderNotifications();
+          window.FlowUI.toast("All notifications marked as read.", "success");
+          return;
+        } catch (err) {
+          window.FlowUI.toast(err.message || "Could not mark all notifications as read.", "danger");
+          return;
+        }
+      }
       SAMPLE_NOTIFICATIONS.forEach((n) => {
         n.unread = false;
       });
@@ -348,19 +365,82 @@ window.FlowShell = (() => {
     }
   }
 
-  function renderNotifications() {
+  function resolveActionHref(actionUrl) {
+    if (!actionUrl) return "notifications.html";
+    if (actionUrl.startsWith("/pages/")) return actionUrl.replace(/^\/pages\//, "");
+    return actionUrl;
+  }
+
+  function formatRelativeTime(iso) {
+    if (!iso) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 60) return "just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return `${Math.floor(diffSec / 86400)}d ago`;
+  }
+
+  async function renderNotifications() {
     const listEl = document.getElementById("ff-notif-list");
     const dotEl = document.getElementById("ff-notif-dot");
+    const badgeEl = document.getElementById("ff-notif-badge");
     if (!listEl) return;
 
     const { escapeHtml } = window.FlowUI;
-    const unreadCount = SAMPLE_NOTIFICATIONS.filter((n) => n.unread).length;
-    if (dotEl) {
-      dotEl.style.display = unreadCount > 0 ? "block" : "none";
+
+    if (window.FlowAuth?.isAuthenticated() && window.FlowApi?.listNotifications) {
+      try {
+        const [listRes, countRes] = await Promise.all([
+          window.FlowApi.listNotifications({ page: 0, size: 6 }),
+          window.FlowApi.getUnreadNotificationCount()
+        ]);
+        const items = listRes?.data?.content || [];
+        const unreadCount = countRes?.data?.unreadCount ?? 0;
+
+        if (dotEl) dotEl.style.display = unreadCount > 0 ? "block" : "none";
+        if (badgeEl) {
+          badgeEl.textContent = unreadCount > 99 ? "99+" : String(unreadCount);
+          badgeEl.classList.toggle("d-none", unreadCount <= 0);
+        }
+
+        if (items.length === 0) {
+          listEl.innerHTML = `<div class="px-3 py-3 text-center text-muted small">No notifications yet.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = items.map((n) => `
+          <div class="ff-notif-item ${!n.read ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}" data-action-url="${escapeHtml(n.actionUrl || "")}">
+            <div class="d-flex justify-content-between gap-2">
+              <span class="fw-semibold small">${escapeHtml(n.title)}</span>
+              <span class="text-muted" style="font-size: 0.7rem;">${escapeHtml(formatRelativeTime(n.createdAt))}</span>
+            </div>
+            <div class="text-secondary" style="font-size: 0.78rem;">${escapeHtml(n.message)}</div>
+          </div>
+        `).join("");
+
+        listEl.querySelectorAll(".ff-notif-item").forEach((item) => {
+          item.addEventListener("click", async () => {
+            const id = item.dataset.notifId;
+            const targetUrl = resolveActionHref(item.dataset.actionUrl);
+            try {
+              if (item.classList.contains("unread")) {
+                await window.FlowApi.markNotificationRead(id);
+              }
+            } catch {
+              // Navigate even if mark-read fails transiently
+            }
+            window.location.href = targetUrl;
+          });
+        });
+        return;
+      } catch {
+        // Fall through to empty/offline state cleanly
+      }
     }
 
-    listEl.innerHTML = SAMPLE_NOTIFICATIONS.map(
-      (n) => `
+    const unreadCount = SAMPLE_NOTIFICATIONS.filter((n) => n.unread).length;
+    if (dotEl) dotEl.style.display = unreadCount > 0 ? "block" : "none";
+    listEl.innerHTML = SAMPLE_NOTIFICATIONS.map((n) => `
       <div class="ff-notif-item ${n.unread ? "unread" : ""}" data-notif-id="${escapeHtml(n.id)}">
         <div class="d-flex justify-content-between gap-2">
           <span class="fw-semibold small">${escapeHtml(n.title)}</span>
@@ -368,20 +448,8 @@ window.FlowShell = (() => {
         </div>
         <div class="text-secondary" style="font-size: 0.78rem;">${escapeHtml(n.detail)}</div>
       </div>
-    `
-    ).join("");
-
-    listEl.querySelectorAll(".ff-notif-item").forEach((item) => {
-      item.addEventListener("click", () => {
-        const target = SAMPLE_NOTIFICATIONS.find((n) => n.id === item.dataset.notifId);
-        if (target && target.unread) {
-          target.unread = false;
-          renderNotifications();
-        }
-        window.FlowUI.toast("Notification preview clicked. Live inbox arrives in Phase 10.", "info");
-      });
-    });
+    `).join("");
   }
 
-  return { init };
+  return { init, refreshNotifications: renderNotifications };
 })();

@@ -1,5 +1,8 @@
 package com.flowforge.user;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
@@ -8,6 +11,8 @@ import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
 import com.flowforge.department.DepartmentStatus;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.security.CustomUserDetails;
 import com.flowforge.user.dto.AssignUserDepartmentRequest;
 import com.flowforge.user.dto.UpdateUserRequest;
@@ -16,6 +21,7 @@ import com.flowforge.user.dto.UpdateUserStatusRequest;
 import com.flowforge.user.dto.UserResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +58,7 @@ public class UserManagementService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final DepartmentRepository departmentRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     public PageResponse<UserResponse> listUsers(
@@ -175,8 +182,22 @@ public class UserManagementService {
             }
         }
 
+        boolean prevActive = target.isActive();
         target.setActive(nextActive);
         User saved = userRepository.save(target);
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(principal.getId())
+            .actorName(principal.getUsername())
+            .actorRole(principal.getAuthorities().toString())
+            .action(nextActive ? "USER_ACTIVATED" : "USER_DEACTIVATED")
+            .entityType("USER")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .previousState("active=" + prevActive)
+            .newState("active=" + nextActive)
+            .build());
         log.info("Updated user active status targetId={} active={} orgId={} by={}",
             targetUserId, nextActive, organizationId, principal.getId());
         return UserResponse.from(saved);
@@ -189,12 +210,52 @@ public class UserManagementService {
         AssignUserDepartmentRequest request
     ) {
         User target = findUserInOrg(organizationId, targetUserId);
-        if (request.departmentId() == null) {
-            target.setDepartment(null);
-        } else {
-            target.setDepartment(resolveActiveDepartment(organizationId, request.departmentId()));
-        }
+        Department prevDept = target.getDepartment();
+        Department nextDept = request.departmentId() == null
+            ? null
+            : resolveActiveDepartment(organizationId, request.departmentId());
+        target.setDepartment(nextDept);
         User saved = userRepository.save(target);
+
+        if (nextDept != null && (prevDept == null || !prevDept.getId().equals(nextDept.getId()))) {
+            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                .organizationId(organizationId)
+                .recipientUserId(saved.getId())
+                .recipientEmail(saved.getEmail())
+                .recipientName(saved.getFullName())
+                .type(NotificationType.DEPARTMENT_ADDED)
+                .priority(NotificationPriority.NORMAL)
+                .title("Added to department: " + nextDept.getName())
+                .message("You have been assigned to department " + nextDept.getName() + ".")
+                .actionUrl("/pages/profile.html")
+                .build());
+        } else if (nextDept == null && prevDept != null) {
+            eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                .organizationId(organizationId)
+                .recipientUserId(saved.getId())
+                .recipientEmail(saved.getEmail())
+                .recipientName(saved.getFullName())
+                .type(NotificationType.DEPARTMENT_REMOVED)
+                .priority(NotificationPriority.NORMAL)
+                .title("Removed from department: " + prevDept.getName())
+                .message("You have been removed from department " + prevDept.getName() + ".")
+                .actionUrl("/pages/profile.html")
+                .build());
+        }
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .departmentId(nextDept != null ? nextDept.getId() : (prevDept != null ? prevDept.getId() : null))
+            .departmentName(nextDept != null ? nextDept.getName() : (prevDept != null ? prevDept.getName() : null))
+            .action("USER_DEPARTMENT_CHANGED")
+            .entityType("USER")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .previousState(prevDept != null ? prevDept.getName() : "NONE")
+            .newState(nextDept != null ? nextDept.getName() : "NONE")
+            .build());
+
         log.info("Assigned department={} to userId={} orgId={}",
             request.departmentId(), targetUserId, organizationId);
         return UserResponse.from(saved);
@@ -231,10 +292,40 @@ public class UserManagementService {
             resolvedRoles.add(role);
         }
 
+        String prevRoles = target.getRoles().stream().map(r -> r.getName().name()).sorted().toList().toString();
         target.getRoles().clear();
         target.getRoles().addAll(resolvedRoles);
 
         User saved = userRepository.save(target);
+        String nextRoles = saved.getRoles().stream().map(r -> r.getName().name()).sorted().toList().toString();
+
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(organizationId)
+            .recipientUserId(saved.getId())
+            .recipientEmail(saved.getEmail())
+            .recipientName(saved.getFullName())
+            .type(NotificationType.USER_ROLE_CHANGED)
+            .priority(NotificationPriority.HIGH)
+            .title("Your FlowForge roles were updated")
+            .message("Your assigned roles have been updated to " + nextRoles + ".")
+            .actionUrl("/pages/profile.html")
+            .sendEmail(true)
+            .build());
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(principal.getId())
+            .actorName(principal.getUsername())
+            .actorRole(principal.getAuthorities().toString())
+            .action("USER_ROLE_CHANGED")
+            .entityType("USER")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .previousState(prevRoles)
+            .newState(nextRoles)
+            .build());
+
         log.info("Updated roles for userId={} to {} orgId={} by={}",
             targetUserId, request.roles(), organizationId, principal.getId());
         return UserResponse.from(saved);

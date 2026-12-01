@@ -1,8 +1,11 @@
 package com.flowforge.auth;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.audit.service.AuditService;
 import com.flowforge.auth.dto.AuthResponse;
 import com.flowforge.auth.dto.LoginRequest;
 import com.flowforge.auth.dto.RegisterRequest;
+import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.InvalidCredentialsException;
@@ -22,6 +25,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -43,6 +47,8 @@ public class AuthenticationService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final AuditService auditService;
+    private final ApplicationEventPublisher eventPublisher;
     private final OrganizationRepository organizationRepository;
     private final RevokedTokenRepository revokedTokenRepository;
     private final PasswordEncoder passwordEncoder;
@@ -86,7 +92,7 @@ public class AuthenticationService {
         return buildAuthResponse(principal, savedUser);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         String normalizedEmail = normalizeEmail(request.email());
         Authentication authentication;
@@ -95,12 +101,39 @@ public class AuthenticationService {
                 new UsernamePasswordAuthenticationToken(normalizedEmail, request.password())
             );
         } catch (AuthenticationException ex) {
+            userRepository.findByEmailIgnoreCase(normalizedEmail).ifPresent(failedUser ->
+                auditService.recordStandalone(FlowForgeAuditEvent.builder()
+                    .organizationId(failedUser.getOrganization().getId())
+                    .actorUserId(failedUser.getId())
+                    .actorName(failedUser.getFullName())
+                    .action("LOGIN_FAILURE")
+                    .entityType("AUTH")
+                    .entityId(failedUser.getId().toString())
+                    .entityDisplay(normalizedEmail)
+                    .outcome(AuditOutcome.FAILURE)
+                    .reason("Invalid credentials")
+                    .build())
+            );
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
         CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
         User user = userRepository.findByIdWithDetails(principal.getId())
             .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(principal.getOrganizationId())
+            .actorUserId(principal.getId())
+            .actorName(user.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .departmentId(user.getDepartment() != null ? user.getDepartment().getId() : null)
+            .departmentName(user.getDepartment() != null ? user.getDepartment().getName() : null)
+            .action("LOGIN_SUCCESS")
+            .entityType("AUTH")
+            .entityId(user.getId().toString())
+            .entityDisplay(user.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .build());
 
         log.info("User authenticated id={} orgId={}", principal.getId(), principal.getOrganizationId());
         return buildAuthResponse(principal, user);
@@ -126,6 +159,17 @@ public class AuthenticationService {
                 revokedTokenRepository.save(revoked);
                 log.info("Revoked JWT jti={} for userId={}", jti, principal.getId());
             }
+            eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+                .organizationId(principal.getOrganizationId())
+                .actorUserId(principal.getId())
+                .actorName(principal.getUsername())
+                .actorRole(principal.getAuthorities().toString())
+                .action("LOGOUT")
+                .entityType("AUTH")
+                .entityId(principal.getId().toString())
+                .entityDisplay(principal.getUsername())
+                .outcome(AuditOutcome.SUCCESS)
+                .build());
         } catch (JwtException ex) {
             log.debug("Ignoring invalid token during logout: {}", ex.getMessage());
         }

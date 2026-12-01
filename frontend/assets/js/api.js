@@ -574,6 +574,91 @@ window.FlowApi = (() => {
     return request(`/escalations/history${buildQueryString(params)}`, { method: "GET" });
   }
 
+  // Phase 10: Notifications, Preferences, Email Delivery, and Audit Logs
+  function listNotifications(params = {}) {
+    return request(`/notifications${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getUnreadNotificationCount() {
+    return request("/notifications/unread-count", { method: "GET" });
+  }
+
+  function getNotification(id) {
+    return request(`/notifications/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function markNotificationRead(id) {
+    return request(`/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" });
+  }
+
+  function markNotificationUnread(id) {
+    return request(`/notifications/${encodeURIComponent(id)}/unread`, { method: "PATCH" });
+  }
+
+  function markAllNotificationsRead() {
+    return request("/notifications/read-all", { method: "PATCH" });
+  }
+
+  function deleteNotification(id) {
+    return request(`/notifications/${encodeURIComponent(id)}`, { method: "DELETE" });
+  }
+
+  function getNotificationPreferences() {
+    return request("/notification-preferences", { method: "GET" });
+  }
+
+  function updateNotificationPreferences(payload) {
+    return request("/notification-preferences", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+  }
+
+  function getEmailDeliveryStatus() {
+    return request("/email-delivery/status", { method: "GET" });
+  }
+
+  function getFailedEmailJobs(params = {}) {
+    return request(`/email-delivery/failed${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function retryEmailJob(id) {
+    return request(`/email-delivery/${encodeURIComponent(id)}/retry`, { method: "POST" });
+  }
+
+  function listAuditLogs(params = {}) {
+    return request(`/audit-logs${buildQueryString(params)}`, { method: "GET" });
+  }
+
+  function getAuditLog(id) {
+    return request(`/audit-logs/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function getAuditStatistics() {
+    return request("/audit-logs/statistics", { method: "GET" });
+  }
+
+  function verifyAuditIntegrity() {
+    return request("/audit-logs/verify-integrity", { method: "GET" });
+  }
+
+  async function downloadAuditLogsCsv(params = {}) {
+    const baseUrl = window.FlowConfig?.apiBaseUrl || "http://localhost:8080/api/v1";
+    const token = window.FlowAuth?.getToken ? window.FlowAuth.getToken() : null;
+    const headers = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    const response = await fetch(`${baseUrl}/audit-logs/export${buildQueryString(params)}`, {
+      method: "GET",
+      headers
+    });
+    if (!response.ok) {
+      throw new ApiError("Failed to export audit logs CSV", response.status, "EXPORT_FAILED");
+    }
+    return response.blob();
+  }
+
   return {
     ApiError,
     request,
@@ -669,6 +754,23 @@ window.FlowApi = (() => {
     updateSlaPolicyStatus,
     deleteSlaPolicy,
     listEscalations,
-    getEscalationHistory
+    getEscalationHistory,
+    listNotifications,
+    getUnreadNotificationCount,
+    getNotification,
+    markNotificationRead,
+    markNotificationUnread,
+    markAllNotificationsRead,
+    deleteNotification,
+    getNotificationPreferences,
+    updateNotificationPreferences,
+    getEmailDeliveryStatus,
+    getFailedEmailJobs,
+    retryEmailJob,
+    listAuditLogs,
+    getAuditLog,
+    getAuditStatistics,
+    verifyAuditIntegrity,
+    downloadAuditLogsCsv
   };
 })();

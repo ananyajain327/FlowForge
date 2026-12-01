@@ -1,10 +1,16 @@
 package com.flowforge.task.service;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.response.PageResponse;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
+import com.flowforge.department.Department;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.request.dto.ActivityResponseDto;
 import com.flowforge.request.dto.CommentRequestDto;
 import com.flowforge.request.dto.CommentResponseDto;
@@ -38,6 +44,7 @@ import com.flowforge.workflowengine.entity.WorkflowInstance;
 import com.flowforge.workflowengine.entity.WorkflowInstanceData;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -77,6 +84,7 @@ public class TaskService {
     private final SequenceGeneratorService sequenceGenerator;
     private final TaskAssignmentResolver assignmentResolver;
     private final SlaLifecycleService slaLifecycleService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * Generates a task when a workflow instance reaches an APPROVAL step.
@@ -136,6 +144,9 @@ public class TaskService {
         recordActivity(task, instance.getInitiatedBy(), "TASK_CREATED",
             "Task " + task.getTaskNumber() + " created for step '" + step.getName() + "'");
         slaLifecycleService.startSlaForTask(task);
+        if (resolved.assignedUser() != null) {
+            publishTaskAssignedEvent(task, resolved.assignedUser(), NotificationType.TASK_ASSIGNED, "task-assigned:" + task.getId());
+        }
     }
 
     @Transactional
@@ -175,6 +186,7 @@ public class TaskService {
         recordActivity(task, instance.getInitiatedBy(), "TASK_CREATED",
             "Task " + task.getTaskNumber() + " assigned to " + approver.getFullName());
         slaLifecycleService.startSlaForTask(task);
+        publishTaskAssignedEvent(task, approver, NotificationType.TASK_ASSIGNED, "task-assigned:" + task.getId());
         return task;
     }
 
@@ -414,6 +426,25 @@ public class TaskService {
                 taskRepository.save(task);
                 recordAssignment(task, target, task.getAssignedRole(), actor, action, request.notes(), now);
                 recordActivity(task, actor, "TASK_ASSIGNED", "Assigned to " + target.getFullName());
+                publishTaskAssignedEvent(
+                    task,
+                    target,
+                    "REASSIGN".equals(action) ? NotificationType.TASK_REASSIGNED : NotificationType.TASK_ASSIGNED,
+                    null
+                );
+                eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+                    .organizationId(orgId)
+                    .actorUserId(actor.getId())
+                    .actorName(actor.getFullName())
+                    .actorRole(principal.getAuthorities().toString())
+                    .action("TASK_REASSIGNED")
+                    .entityType("TASK")
+                    .entityId(task.getId().toString())
+                    .entityDisplay(task.getTaskNumber() + " - " + task.getTitle())
+                    .outcome(AuditOutcome.SUCCESS)
+                    .newState("assignedTo=" + target.getEmail())
+                    .reason(request.notes())
+                    .build());
             }
             case "RELEASE" -> {
                 boolean isAssignee = task.getAssignedUser() != null && task.getAssignedUser().getId().equals(actor.getId());
@@ -628,6 +659,33 @@ public class TaskService {
             map.put(row.getFieldKey(), row.getFieldValue());
         }
         return map;
+    }
+
+    private void publishTaskAssignedEvent(WorkflowTask task, User assignee, NotificationType type, String dedupKey) {
+        if (assignee == null) {
+            return;
+        }
+        String reqNum = task.getRequest() != null ? task.getRequest().getRequestNumber() : "";
+        String titlePrefix = type == NotificationType.TASK_REASSIGNED ? "Task reassigned: " : "New task assigned: ";
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(task.getOrganizationId())
+            .recipientUserId(assignee.getId())
+            .recipientEmail(assignee.getEmail())
+            .recipientName(assignee.getFullName())
+            .type(type)
+            .priority(task.getPriority() == TaskPriority.URGENT || task.getPriority() == TaskPriority.HIGH
+                ? NotificationPriority.HIGH : NotificationPriority.NORMAL)
+            .title(titlePrefix + task.getTaskNumber())
+            .message("You have a task awaiting action: \"" + task.getTitle() + "\""
+                + (reqNum.isEmpty() ? "." : " (Request " + reqNum + ")."))
+            .relatedRequestId(task.getRequest() != null ? task.getRequest().getId() : null)
+            .relatedTaskId(task.getId())
+            .actionUrl("/pages/task-detail.html?id=" + task.getId())
+            .emailTemplate("TASK_ASSIGNED")
+            .emailSubject("[FlowForge] Task Assigned: " + task.getTaskNumber())
+            .dedupKey(dedupKey)
+            .sendEmail(true)
+            .build());
     }
 
     private void recordAssignment(

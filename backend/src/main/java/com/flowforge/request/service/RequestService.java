@@ -1,5 +1,8 @@
 package com.flowforge.request.service;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
@@ -8,6 +11,8 @@ import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.PaginationUtils;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.request.RequestStatus;
 import com.flowforge.request.dto.ActivityResponseDto;
 import com.flowforge.request.dto.CancelRequestDto;
@@ -47,6 +52,7 @@ import com.flowforge.workflowengine.entity.WorkflowInstanceData;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
 import com.flowforge.workflowengine.service.WorkflowExecutionService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -87,6 +93,7 @@ public class RequestService {
     private final TaskService taskService;
     private final WorkflowJsonMapper workflowJsonMapper;
     private final com.flowforge.workflowengine.execution.FormDataValidator formDataValidator;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public RequestDetailResponse createRequest(CustomUserDetails principal, CreateRequestDto dto) {
@@ -125,6 +132,7 @@ public class RequestService {
             req.setStatus(RequestStatus.DRAFT);
             req = requestRepository.save(req);
             recordActivity(req, requester, "DRAFT_CREATED", "Saved request draft " + req.getRequestNumber());
+            publishRequestAudit(req, requester, principal, "REQUEST_CREATED", null, "DRAFT", null);
             return getRequestDetail(principal, req.getId());
         }
 
@@ -134,6 +142,7 @@ public class RequestService {
         recordActivity(req, requester, "REQUEST_SUBMITTED", "Submitted request " + req.getRequestNumber());
 
         launchWorkflowExecution(principal, req, dto.formData(), dto.idempotencyKey());
+        publishRequestSubmittedEvents(req, requester, principal);
         return getRequestDetail(principal, req.getId());
     }
 
@@ -157,6 +166,7 @@ public class RequestService {
         requestRepository.save(req);
 
         recordActivity(req, actor, "DRAFT_UPDATED", "Updated draft details");
+        publishRequestAudit(req, actor, principal, "REQUEST_EDITED", "DRAFT", "DRAFT", null);
         return getRequestDetail(principal, req.getId());
     }
 
@@ -202,6 +212,7 @@ public class RequestService {
         recordActivity(req, actor, "REQUEST_SUBMITTED", "Submitted draft " + req.getRequestNumber());
 
         launchWorkflowExecution(principal, req, formData, req.getIdempotencyKey());
+        publishRequestSubmittedEvents(req, actor, principal);
         return getRequestDetail(principal, req.getId());
     }
 
@@ -234,6 +245,23 @@ public class RequestService {
             recordActivity(req, actor, "REQUEST_CANCELLED",
                 dto != null && dto.reason() != null ? dto.reason() : "Cancelled by user");
         }
+
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(req.getOrganizationId())
+            .recipientUserId(req.getRequester().getId())
+            .recipientEmail(req.getRequester().getEmail())
+            .recipientName(req.getRequester().getFullName())
+            .type(NotificationType.REQUEST_CANCELLED)
+            .priority(NotificationPriority.NORMAL)
+            .title("Request cancelled: " + req.getRequestNumber())
+            .message("Request \"" + req.getTitle() + "\" (" + req.getRequestNumber() + ") has been cancelled.")
+            .relatedRequestId(req.getId())
+            .relatedWorkflowId(req.getWorkflow().getId())
+            .actionUrl("/pages/request-detail.html?id=" + req.getId())
+            .dedupKey("req-cancelled:" + req.getId())
+            .build());
+        publishRequestAudit(req, actor, principal, "REQUEST_CANCELLED", null, "CANCELLED",
+            dto != null ? dto.reason() : null);
 
         return getRequestDetail(principal, req.getId());
     }
@@ -542,5 +570,54 @@ public class RequestService {
             r.getCreatedAt(),
             r.getUpdatedAt()
         );
+    }
+
+    private void publishRequestSubmittedEvents(ServiceRequest req, User actor, CustomUserDetails principal) {
+        eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+            .organizationId(req.getOrganizationId())
+            .recipientUserId(req.getRequester().getId())
+            .recipientEmail(req.getRequester().getEmail())
+            .recipientName(req.getRequester().getFullName())
+            .type(NotificationType.REQUEST_SUBMITTED)
+            .priority(NotificationPriority.NORMAL)
+            .title("Request submitted: " + req.getRequestNumber())
+            .message("Your request \"" + req.getTitle() + "\" (" + req.getRequestNumber() + ") has been submitted.")
+            .relatedRequestId(req.getId())
+            .relatedWorkflowId(req.getWorkflow().getId())
+            .actionUrl("/pages/request-detail.html?id=" + req.getId())
+            .emailTemplate("REQUEST_STATUS_UPDATE")
+            .emailSubject("[FlowForge] Request Submitted: " + req.getRequestNumber())
+            .dedupKey("req-submitted:" + req.getId())
+            .sendEmail(true)
+            .build());
+
+        publishRequestAudit(req, actor, principal, "REQUEST_SUBMITTED", "DRAFT", "SUBMITTED", null);
+    }
+
+    private void publishRequestAudit(
+        ServiceRequest req,
+        User actor,
+        CustomUserDetails principal,
+        String action,
+        String previousState,
+        String newState,
+        String reason
+    ) {
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(req.getOrganizationId())
+            .actorUserId(actor != null ? actor.getId() : null)
+            .actorName(actor != null ? actor.getFullName() : null)
+            .actorRole(principal != null ? principal.getAuthorities().toString() : null)
+            .departmentId(req.getDepartment() != null ? req.getDepartment().getId() : null)
+            .departmentName(req.getDepartment() != null ? req.getDepartment().getName() : null)
+            .action(action)
+            .entityType("REQUEST")
+            .entityId(req.getId().toString())
+            .entityDisplay(req.getRequestNumber() + " - " + req.getTitle())
+            .outcome(AuditOutcome.SUCCESS)
+            .reason(reason)
+            .previousState(previousState)
+            .newState(newState)
+            .build());
     }
 }

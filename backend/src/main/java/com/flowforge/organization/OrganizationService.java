@@ -1,5 +1,7 @@
 package com.flowforge.organization;
 
+import com.flowforge.audit.AuditOutcome;
+import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.ConflictException;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.util.NullSafe;
@@ -16,6 +18,7 @@ import com.flowforge.user.RoleName;
 import com.flowforge.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +36,7 @@ public class OrganizationService {
     private final DepartmentRepository departmentRepository;
     private final UserRepository userRepository;
     private final InvitationRepository invitationRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public OrganizationResponse createOrganization(CreateOrganizationRequest request) {
@@ -94,6 +98,15 @@ public class OrganizationService {
         }
 
         Organization saved = organizationRepository.save(org);
+        eventPublisher.publishEvent(FlowForgeAuditEvent.builder()
+            .organizationId(saved.getId())
+            .action("ORGANIZATION_SETTINGS_UPDATED")
+            .entityType("ORGANIZATION")
+            .entityId(saved.getId().toString())
+            .entityDisplay(saved.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("name=" + saved.getName() + ",status=" + saved.getStatus())
+            .build());
         log.info("Updated organization id={} slug={}", saved.getId(), saved.getSlug());
         return buildResponse(saved);
     }

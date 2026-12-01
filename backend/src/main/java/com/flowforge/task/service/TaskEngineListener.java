@@ -3,6 +3,9 @@ package com.flowforge.task.service;
 import com.flowforge.approval.PolicyExecutionStatus;
 import com.flowforge.approval.entity.ApprovalPolicyExecution;
 import com.flowforge.approval.repository.ApprovalPolicyExecutionRepository;
+import com.flowforge.common.event.FlowForgeNotificationEvent;
+import com.flowforge.notification.NotificationPriority;
+import com.flowforge.notification.NotificationType;
 import com.flowforge.request.RequestStatus;
 import com.flowforge.request.entity.RequestActivity;
 import com.flowforge.request.entity.ServiceRequest;
@@ -17,6 +20,7 @@ import com.flowforge.workflowengine.event.ApprovalStepReachedEvent;
 import com.flowforge.workflowengine.event.WorkflowInstanceCancelledEvent;
 import com.flowforge.workflowengine.event.WorkflowInstanceCompletedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +41,7 @@ public class TaskEngineListener {
     private final TaskAssignmentResolver assignmentResolver;
     private final ApprovalPolicyExecutionRepository policyExecutionRepository;
     private final WorkflowJsonMapper workflowJsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     @EventListener
     public void onApprovalStepReached(ApprovalStepReachedEvent event) {
@@ -104,6 +109,25 @@ public class TaskEngineListener {
             requestRepository.save(request);
             recordRequestActivity(request, event.instance().getInitiatedBy(),
                 "REQUEST_COMPLETED", "Workflow execution completed");
+            if (request.getRequester() != null) {
+                eventPublisher.publishEvent(FlowForgeNotificationEvent.builder()
+                    .organizationId(request.getOrganizationId())
+                    .recipientUserId(request.getRequester().getId())
+                    .recipientEmail(request.getRequester().getEmail())
+                    .recipientName(request.getRequester().getFullName())
+                    .type(NotificationType.REQUEST_COMPLETED)
+                    .priority(NotificationPriority.NORMAL)
+                    .title("Request completed: " + request.getRequestNumber())
+                    .message("Your request \"" + request.getTitle() + "\" (" + request.getRequestNumber() + ") has completed all workflow steps.")
+                    .relatedRequestId(request.getId())
+                    .relatedWorkflowId(request.getWorkflow() != null ? request.getWorkflow().getId() : null)
+                    .actionUrl("/pages/request-detail.html?id=" + request.getId())
+                    .emailTemplate("REQUEST_STATUS_UPDATE")
+                    .emailSubject("[FlowForge] Request Completed: " + request.getRequestNumber())
+                    .dedupKey("req-completed:" + request.getId())
+                    .sendEmail(true)
+                    .build());
+            }
         });
     }
 
