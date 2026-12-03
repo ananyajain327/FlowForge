@@ -100,7 +100,7 @@ public class RequestService {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
         UUID userId = NullSafe.uuid(principal.getId());
 
-        if (dto.idempotencyKey() != null && requestRepository.existsByIdempotencyKey(dto.idempotencyKey())) {
+        if (dto.idempotencyKey() != null && requestRepository.existsByOrganizationIdAndIdempotencyKey(orgId, dto.idempotencyKey())) {
             throw new ConflictException(
                 "A request with idempotency key '" + dto.idempotencyKey() + "' already exists");
         }
@@ -515,9 +515,21 @@ public class RequestService {
         if (isOwner || isAdmin || isManager) {
             return req;
         }
-        // Approvers can also inspect requests linked to tasks they can access
-        boolean hasTaskForRequest = !taskService.listTasksForRequest(req.getId(), orgId).isEmpty();
-        if (hasTaskForRequest && principal.getRoleNames().contains("APPROVER")) {
+        // Approvers can inspect requests only when at least one task is assigned to or eligible for them
+        boolean hasAccessibleTask = taskService.listTasksForRequest(req.getId(), orgId).stream()
+            .anyMatch(t -> {
+                if (t.assignedUserId() != null) {
+                    return t.assignedUserId().equals(principal.getId());
+                }
+                if (t.assignedRoleName() != null) {
+                    boolean hasRole = principal.getRoleNames().contains(t.assignedRoleName());
+                    boolean deptOk = t.assignedDepartmentId() == null
+                        || t.assignedDepartmentId().equals(principal.getDepartmentId());
+                    return hasRole && deptOk;
+                }
+                return false;
+            });
+        if (hasAccessibleTask) {
             return req;
         }
         throw new AccessDeniedException("You do not have permission to view this request");

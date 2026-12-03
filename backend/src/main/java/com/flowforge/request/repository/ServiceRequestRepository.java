@@ -32,7 +32,7 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
 
     Optional<ServiceRequest> findByWorkflowInstanceId(UUID workflowInstanceId);
 
-    boolean existsByIdempotencyKey(String idempotencyKey);
+    boolean existsByOrganizationIdAndIdempotencyKey(UUID organizationId, String idempotencyKey);
 
     @Query(
         value = """

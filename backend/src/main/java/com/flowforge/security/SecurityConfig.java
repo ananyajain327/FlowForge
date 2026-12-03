@@ -62,6 +62,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> {
                 auth.requestMatchers(HttpMethod.POST,
+                    AppConstants.API_V1_PREFIX + "/auth/bootstrap-admin",
                     AppConstants.API_V1_PREFIX + "/auth/register",
                     AppConstants.API_V1_PREFIX + "/auth/login",
                     AppConstants.API_V1_PREFIX + "/invitations/accept"

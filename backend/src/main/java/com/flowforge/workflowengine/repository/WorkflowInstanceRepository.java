@@ -53,5 +53,5 @@ public interface WorkflowInstanceRepository extends JpaRepository<WorkflowInstan
         Pageable pageable
     );
 
-    boolean existsByIdempotencyKey(String idempotencyKey);
+    boolean existsByOrganizationIdAndIdempotencyKey(UUID organizationId, String idempotencyKey);
 }

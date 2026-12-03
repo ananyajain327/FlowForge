@@ -32,7 +32,7 @@ import java.util.UUID;
 @Table(
     name = "workflow_instances",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uq_wi_idempotency_key", columnNames = {"idempotency_key"})
+        @UniqueConstraint(name = "uq_wi_org_idempotency", columnNames = {"organization_id", "idempotency_key"})
     }
 )
 public class WorkflowInstance extends BaseEntity {

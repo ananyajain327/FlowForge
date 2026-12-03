@@ -3,9 +3,11 @@ package com.flowforge.task.repository;
 import com.flowforge.task.TaskPriority;
 import com.flowforge.task.TaskStatus;
 import com.flowforge.task.entity.WorkflowTask;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,6 +31,13 @@ public interface WorkflowTaskRepository extends JpaRepository<WorkflowTask, UUID
         WHERE t.id = :id AND t.organizationId = :orgId
         """)
     Optional<WorkflowTask> findByIdAndOrganizationIdWithDetails(
+        @Param("id") UUID id,
+        @Param("orgId") UUID orgId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM WorkflowTask t WHERE t.id = :id AND t.organizationId = :orgId")
+    Optional<WorkflowTask> findByIdAndOrganizationIdForUpdate(
         @Param("id") UUID id,
         @Param("orgId") UUID orgId
     );

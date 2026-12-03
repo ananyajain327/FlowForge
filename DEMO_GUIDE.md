@@ -6,7 +6,7 @@ Use this 10-step walkthrough for portfolio demos, college evaluations, or techni
 
 ## Pre-Demo Setup
 - Ensure backend (`http://localhost:8080`) and frontend (`http://127.0.0.1:5500` or Docker `http://localhost`) are running.
-- Have 3 test users ready in the same organization: **Admin**, **Requester**, and **Approver** (or create them live in Steps 1–2).
+- On a fresh database with zero admins, create the first `ADMIN` via `POST /api/v1/auth/bootstrap-admin` (or set `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` in `.env`), then invite/create **Requester** and **Approver** accounts in the Admin UI (`pages/invitations.html`).
 
 ---
 

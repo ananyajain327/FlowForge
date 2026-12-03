@@ -334,6 +334,98 @@ class Phase13SecurityHardeningIntegrationTest {
         assertTrue(safeJob.getSubject().contains("Hello"));
     }
 
+    @Test
+    void withinOrgIdorUnknownRouteAndOrgScopedIdempotencyShouldBeEnforced() throws Exception {
+        UUID wfId = createAndPublishWorkflow();
+        String sharedIdemKey = "shared-idem-" + UUID.randomUUID().toString().substring(0, 6);
+
+        // Org A requester submits a request assigned to approverA
+        MvcResult createReq = mockMvc.perform(post("/api/v1/requests")
+                .header("Authorization", "Bearer " + requesterAToken)
+                .contentType(jsonType())
+                .content(json(new CreateRequestDto(
+                    wfId, deptA.getId(), "Private Request", "Sensitive",
+                    Map.of("reason", "Confidential"), false, sharedIdemKey
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String reqId = readJson(createReq).path("data").path("id").asText();
+
+        MvcResult tasksRes = mockMvc.perform(get("/api/v1/tasks/my-inbox")
+                .header("Authorization", "Bearer " + approverAToken))
+            .andExpect(status().isOk())
+            .andReturn();
+        String taskId = readJson(tasksRes).path("data").path("items").get(0).path("id").asText();
+
+        // F-02 / F-03 / F-04: Another user / unassigned approver in SAME org cannot read request, revisions, or task approval details
+        User otherReq = createUser(orgA, deptA, "Other Req", "otherreq-" + UUID.randomUUID().toString().substring(0, 6) + "@sec.test", RoleName.REQUESTER);
+        User unassignedApp = createUser(orgA, deptA, "Other App", "otherapp-" + UUID.randomUUID().toString().substring(0, 6) + "@sec.test", RoleName.APPROVER);
+        String otherReqToken = login(otherReq.getEmail());
+        String unassignedAppToken = login(unassignedApp.getEmail());
+
+        mockMvc.perform(get("/api/v1/tasks/" + taskId + "/approval-details")
+                .header("Authorization", "Bearer " + otherReqToken))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/requests/" + reqId + "/revisions")
+                .header("Authorization", "Bearer " + otherReqToken))
+            .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/requests/" + reqId)
+                .header("Authorization", "Bearer " + unassignedAppToken))
+            .andExpect(status().isForbidden());
+
+        // F-08: Unknown API route returns 404 NOT_FOUND instead of 500
+        mockMvc.perform(get("/api/v1/does-not-exist-xyz")
+                .header("Authorization", "Bearer " + adminAToken))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"));
+
+        // F-01: bootstrap-admin rejects with 409 Conflict when an ADMIN already exists
+        mockMvc.perform(post("/api/v1/auth/bootstrap-admin")
+                .contentType(jsonType())
+                .content(json(Map.of(
+                    "fullName", "Second Admin",
+                    "email", "secondadmin-" + UUID.randomUUID().toString().substring(0, 6) + "@sec.test",
+                    "password", TEST_PASSWORD,
+                    "confirmPassword", TEST_PASSWORD,
+                    "organizationName", "Blocked Org"
+                ))))
+            .andExpect(status().isConflict());
+
+        // F-07: Same idempotencyKey in Org B does not collide with Org A
+        WorkflowRequest wfB = new WorkflowRequest(
+            "OrgB Flow", null, "OrgB", "GENERAL", new SlaConfigDto(24, 6, true),
+            new FormDefinitionDto(null, "F", "F", List.of(
+                new FormFieldDto(null, "reason", "Reason", FormFieldType.TEXT, null, null, null, true, List.of(), null, 0)
+            )),
+            List.of(
+                new WorkflowStepDto(null, "start", "Start", null, StepType.START, 0, null, null, null, null, null, null, true, true, null, 0, 0),
+                new WorkflowStepDto(null, "end", "Done", null, StepType.END, 1, null, null, null, null, null, null, true, true, null, 0, 120)
+            ),
+            List.of(new WorkflowTransitionDto(null, "start", "end", "Go", TransitionRouteType.NEXT, null, 0))
+        );
+        MvcResult wfBRes = mockMvc.perform(post("/api/v1/workflows")
+                .header("Authorization", "Bearer " + adminBToken)
+                .contentType(jsonType())
+                .content(json(wfB)))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID wfBId = UUID.fromString(readJson(wfBRes).path("data").path("id").asText());
+        mockMvc.perform(post("/api/v1/workflows/" + wfBId + "/publish")
+                .header("Authorization", "Bearer " + adminBToken))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/requests")
+                .header("Authorization", "Bearer " + adminBToken)
+                .contentType(jsonType())
+                .content(json(new CreateRequestDto(
+                    wfBId, null, "OrgB Req", "Same key",
+                    Map.of("reason", "Valid"), false, sharedIdemKey
+                ))))
+            .andExpect(status().isCreated());
+    }
+
     private UUID createAndPublishWorkflow() throws Exception {
         WorkflowRequest req = new WorkflowRequest(
             "Sec Workflow " + UUID.randomUUID().toString().substring(0, 6),

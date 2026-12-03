@@ -21,8 +21,19 @@ public class AiRateLimiter {
             return;
         }
         String key = orgId + ":" + userId;
-        Deque<Instant> timestamps = windows.computeIfAbsent(key, k -> new ArrayDeque<>());
         Instant cutoff = Instant.now().minusSeconds(60);
+        if (windows.size() > 1000) {
+            windows.entrySet().removeIf(e -> {
+                Deque<Instant> q = e.getValue();
+                synchronized (q) {
+                    while (!q.isEmpty() && q.peekFirst().isBefore(cutoff)) {
+                        q.pollFirst();
+                    }
+                    return q.isEmpty();
+                }
+            });
+        }
+        Deque<Instant> timestamps = windows.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (timestamps) {
             while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
                 timestamps.pollFirst();

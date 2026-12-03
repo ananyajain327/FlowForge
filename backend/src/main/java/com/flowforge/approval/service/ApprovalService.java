@@ -573,8 +573,17 @@ public class ApprovalService {
     @Transactional(readOnly = true)
     public List<RequestRevisionDto> getRequestRevisions(CustomUserDetails principal, UUID requestId) {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
-        requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
+        ServiceRequest req = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
+
+        boolean isPrivileged = principal.getRoleNames().contains("ADMIN") || principal.getRoleNames().contains("MANAGER");
+        boolean isOwner = req.getRequester().getId().equals(principal.getId());
+        boolean isTaskApprover = taskRepository.findByRequestIdAndOrganizationIdOrderByCreatedAtAsc(requestId, orgId)
+            .stream()
+            .anyMatch(t -> isTaskAssignedOrEligibleForUser(principal, t));
+        if (!isPrivileged && !isOwner && !isTaskApprover) {
+            throw new AccessDeniedException("You do not have permission to view revisions for this request");
+        }
 
         return revisionRepository.findByRequestIdAndOrgOrderByRevisionNumberDesc(requestId, orgId).stream()
             .map(rev -> new RequestRevisionDto(
@@ -595,18 +604,11 @@ public class ApprovalService {
         WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
 
-        ApprovalPolicy policy = task.getWorkflowStep().getApprovalPolicy() == null
-            ? ApprovalPolicy.ANY_ONE : task.getWorkflowStep().getApprovalPolicy();
-
-        ApprovalPolicyExecution exec = policyExecutionRepository
-            .findTopByWorkflowInstanceIdAndWorkflowStepIdOrderByRoundNumberDesc(
-                task.getWorkflowInstance().getId(), task.getWorkflowStep().getId())
-            .orElse(null);
-
-        List<ApprovalRecordDto> decisions = approvalRecordRepository
-            .findByTaskIdAndOrgOrderByDecidedAtAsc(task.getId(), orgId).stream()
-            .map(this::toRecordDto)
-            .toList();
+        boolean isPrivileged = principal.getRoleNames().contains("ADMIN") || principal.getRoleNames().contains("MANAGER");
+        boolean isTaskApprover = isTaskAssignedOrEligibleForUser(principal, task);
+        boolean isRequester = task.getRequest() != null
+            ? task.getRequest().getRequester().getId().equals(principal.getId())
+            : task.getWorkflowInstance().getInitiatedBy().getId().equals(principal.getId());
 
         List<DelegationRecordDto> delegations = delegationRepository
             .findByTaskIdAndOrgOrderByDelegatedAtAsc(task.getId(), orgId).stream()
@@ -616,6 +618,32 @@ public class ApprovalService {
                 d.getToUser().getId(), d.getToUser().getFullName(),
                 d.getReason(), d.getDelegatedAt()
             ))
+            .toList();
+
+        List<ApprovalRecordDto> rawDecisions = approvalRecordRepository
+            .findByTaskIdAndOrgOrderByDecidedAtAsc(task.getId(), orgId).stream()
+            .map(this::toRecordDto)
+            .toList();
+
+        boolean isParticipant = delegations.stream().anyMatch(
+                d -> d.fromUserId().equals(principal.getId()) || d.toUserId().equals(principal.getId()))
+            || rawDecisions.stream().anyMatch(d -> d.approverUserId().equals(principal.getId()));
+
+        if (!isPrivileged && !isTaskApprover && !isRequester && !isParticipant) {
+            throw new AccessDeniedException("You do not have permission to view approval details for this task");
+        }
+
+        ApprovalPolicy policy = task.getWorkflowStep().getApprovalPolicy() == null
+            ? ApprovalPolicy.ANY_ONE : task.getWorkflowStep().getApprovalPolicy();
+
+        ApprovalPolicyExecution exec = policyExecutionRepository
+            .findTopByWorkflowInstanceIdAndWorkflowStepIdOrderByRoundNumberDesc(
+                task.getWorkflowInstance().getId(), task.getWorkflowStep().getId())
+            .orElse(null);
+
+        boolean canSeeInternal = isPrivileged || isTaskApprover || isParticipant;
+        List<ApprovalRecordDto> decisions = rawDecisions.stream()
+            .filter(d -> canSeeInternal || !d.internalOnly())
             .toList();
 
         boolean canAct = isTaskActionableByUser(principal, task);
@@ -642,6 +670,9 @@ public class ApprovalService {
 
     private WorkflowTask loadActionableApprovalTask(CustomUserDetails principal, UUID taskId) {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        // Acquire pessimistic write lock to serialize concurrent approval decisions on the same task
+        taskRepository.findByIdAndOrganizationIdForUpdate(taskId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
 
@@ -667,6 +698,10 @@ public class ApprovalService {
         if (task.getTaskType() != TaskType.APPROVAL) {
             return false;
         }
+        return isTaskAssignedOrEligibleForUser(principal, task);
+    }
+
+    private boolean isTaskAssignedOrEligibleForUser(CustomUserDetails principal, WorkflowTask task) {
         if (task.getAssignedUser() != null) {
             return task.getAssignedUser().getId().equals(principal.getId());
         }

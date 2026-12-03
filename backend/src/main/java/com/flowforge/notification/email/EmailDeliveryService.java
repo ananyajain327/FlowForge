@@ -181,7 +181,7 @@ public class EmailDeliveryService {
             } else {
                 long delaySeconds = Math.max(0L, mailProperties.getRetryDelaySeconds()) * nextRetryCount;
                 job.setStatus(EmailDeliveryStatus.RETRYING);
-                job.setNextRetryAt(Instant.now().plusSeconds(delaySeconds));
+                job.setNextRetryAt(delaySeconds == 0L ? null : Instant.now().plusSeconds(delaySeconds));
                 log.warn("Email delivery failed (attempt {}/{}), scheduled retry at {} for job={}",
                     nextRetryCount, job.getMaxRetries(), job.getNextRetryAt(), job.getId());
             }

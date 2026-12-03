@@ -113,7 +113,7 @@ public class WorkflowExecutionService {
         UUID userId = NullSafe.uuid(principal.getId());
 
         if (request.idempotencyKey() != null
-            && instanceRepository.existsByIdempotencyKey(request.idempotencyKey())) {
+            && instanceRepository.existsByOrganizationIdAndIdempotencyKey(orgId, request.idempotencyKey())) {
             throw new WorkflowInstanceConflictException(
                 "A workflow instance with idempotency key '" + request.idempotencyKey() + "' already exists");
         }

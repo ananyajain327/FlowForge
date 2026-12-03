@@ -26,7 +26,9 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -35,6 +37,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
@@ -55,6 +59,66 @@ public class AuthenticationService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+
+    @Value("${flowforge.bootstrap.secret:}")
+    private String bootstrapSecret;
+
+    @Transactional
+    public AuthResponse bootstrapFirstAdmin(RegisterRequest request, String providedSecret) {
+        if (userRepository.countByRoles_Name(RoleName.ADMIN) > 0) {
+            throw new ConflictException("An administrator account already exists. Use invitations to add more admins.");
+        }
+        if (bootstrapSecret != null && !bootstrapSecret.isBlank()) {
+            byte[] expected = bootstrapSecret.trim().getBytes(StandardCharsets.UTF_8);
+            byte[] actual = (providedSecret == null ? "" : providedSecret.trim()).getBytes(StandardCharsets.UTF_8);
+            if (!MessageDigest.isEqual(expected, actual)) {
+                throw new AccessDeniedException("Invalid or missing bootstrap secret.");
+            }
+        }
+        if (!request.password().equals(request.confirmPassword())) {
+            throw new BadRequestException("Password and confirm password do not match");
+        }
+
+        String normalizedEmail = normalizeEmail(request.email());
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new ConflictException("An account with this email address already exists");
+        }
+
+        Organization organization = new Organization();
+        organization.setName(request.organizationName().trim());
+        organization.setSlug(generateUniqueSlug(request.organizationName()));
+        organization.setStatus(OrganizationStatus.ACTIVE);
+        Organization savedOrg = organizationRepository.save(organization);
+
+        Role adminRole = roleRepository.findByName(RoleName.ADMIN)
+            .orElseThrow(() -> new IllegalStateException("Default ADMIN role not seeded"));
+
+        User user = new User();
+        user.setOrganization(savedOrg);
+        user.setFullName(request.fullName().trim());
+        user.setEmail(normalizedEmail);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setActive(true);
+        user.getRoles().add(adminRole);
+
+        User savedUser = userRepository.save(user);
+        log.info("Bootstrapped first ADMIN user id={} in organization id={}", savedUser.getId(), savedOrg.getId());
+
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
+            .organizationId(savedOrg.getId())
+            .actorUserId(savedUser.getId())
+            .actorName(savedUser.getFullName())
+            .actorRole("[ROLE_ADMIN]")
+            .action("ADMIN_BOOTSTRAPPED")
+            .entityType("USER")
+            .entityId(savedUser.getId().toString())
+            .entityDisplay(savedUser.getEmail())
+            .outcome(AuditOutcome.SUCCESS)
+            .build());
+
+        CustomUserDetails principal = new CustomUserDetails(savedUser);
+        return buildAuthResponse(principal, savedUser);
+    }
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {

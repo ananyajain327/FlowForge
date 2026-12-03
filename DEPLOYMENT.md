@@ -82,5 +82,13 @@ Reload Caddy (`sudo systemctl reload caddy`). Caddy automatically provisions and
 
 1. Open `https://app.yourdomain.com` and verify the landing page loads over HTTPS.
 2. Verify `https://app.yourdomain.com/api/v1/health` returns `{"status":"UP"}` (and `/swagger-ui.html` is blocked when `OPENAPI_ENABLED=false`).
-3. Register a workspace, log in, create a department, publish a workflow, submit a request, approve a task, and verify Analytics & Audit Logs.
-4. Run `docker compose restart backend` and verify all records persist in MySQL.
+3. **Bootstrap the first ADMIN** (if you did not set `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` in `.env`):
+   ```bash
+   curl -X POST https://app.yourdomain.com/api/v1/auth/bootstrap-admin \
+     -H "Content-Type: application/json" \
+     -H "X-Bootstrap-Secret: $BOOTSTRAP_SECRET" \
+     -d '{"fullName":"Admin User","email":"admin@yourdomain.com","password":"StrongPassword1!","confirmPassword":"StrongPassword1!","organizationName":"Your Org"}'
+   ```
+   *(This endpoint works only when zero `ADMIN` users exist in the database.)*
+4. Log in as that `ADMIN`, create a department, invite a requester/approver, publish a workflow, submit a request, approve a task, and verify Analytics & Audit Logs.
+5. Run `docker compose restart backend` and verify all records persist in MySQL.

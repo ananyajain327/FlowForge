@@ -15,6 +15,8 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByEmailIgnoreCase(String email);
 
+    long countByRoles_Name(RoleName name);
+
     @Query("""
         SELECT DISTINCT u FROM User u
         JOIN FETCH u.organization

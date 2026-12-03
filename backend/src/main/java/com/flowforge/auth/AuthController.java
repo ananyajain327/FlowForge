@@ -31,6 +31,19 @@ public class AuthController {
     private final AuthenticationService authenticationService;
     private final AuthRateLimiter authRateLimiter;
 
+    @PostMapping("/bootstrap-admin")
+    @Operation(summary = "Bootstrap the very first organization and ADMIN account (only succeeds when zero ADMINs exist)")
+    public ResponseEntity<ApiResponse<AuthResponse>> bootstrapFirstAdmin(
+        @Valid @RequestBody RegisterRequest request,
+        @RequestHeader(value = "X-Bootstrap-Secret", required = false) String bootstrapSecret,
+        HttpServletRequest httpRequest
+    ) {
+        authRateLimiter.checkAndAcquire("bootstrap-admin", httpRequest.getRemoteAddr(), request.email());
+        AuthResponse response = authenticationService.bootstrapFirstAdmin(request, bootstrapSecret);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.ok("Initial administrator and workspace bootstrapped successfully", response));
+    }
+
     @PostMapping("/register")
     @Operation(summary = "Register a new user account and organization workspace (assigns REQUESTER role)")
     public ResponseEntity<ApiResponse<AuthResponse>> register(
