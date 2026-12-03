@@ -61,6 +61,10 @@ For full details, see:
 - [AI Workflow Copilot Guide](docs/ai-copilot.md)
 - [Security & Quality Audit Report](SECURITY_AUDIT.md)
 - [Testing & QA Guide](TESTING.md)
+- [Final QA Report](QA_REPORT.md)
+- [Live Demo Script](DEMO_GUIDE.md)
+- [Interview Preparation Guide](INTERVIEW_PREP.md)
+- [Resume & Portfolio Kit](RESUME_PORTFOLIO.md)
 - [Database Design](docs/database-design.md)
 - [API Conventions](docs/api-conventions.md)
 - [Windows Local Setup Guide](docs/local-setup-windows.md)
@@ -120,6 +124,7 @@ FlowForge/
 - [x] **Phase 12**: AI workflow copilot (`V12` schema, configurable `gemini`/`openai`/`mock` provider abstraction, workflow generator/modifier/explainer, request summarization & task assist, AI analytics insights, multi-turn chat, rate limiting, prompt-injection/schema guardrails, and usage analytics)
 - [x] **Phase 13**: Security hardening, comprehensive testing & bug fixing (auth brute-force rate limiting, HTTP security headers, error suppression, email header injection guard, notification URL validation, `SECURITY_AUDIT.md`, `TESTING.md`, and 62/62 passing backend tests)
 - [x] **Phase 14**: Docker, deployment & production launch (`backend/Dockerfile`, `frontend/Dockerfile`, `nginx.conf`, `docker-compose.yml`, `application-prod.properties`, GitHub Actions CI, `DEPLOYMENT.md`, `DOCKER_GUIDE.md`, `BACKUP_RESTORE.md`)
+- [x] **Phase 15**: Final QA, portfolio polish & interview preparation (`Phase15EndToEndJourneyTest`, `QA_REPORT.md`, `DEMO_GUIDE.md`, `INTERVIEW_PREP.md`, `RESUME_PORTFOLIO.md`)
 
 ---
 
