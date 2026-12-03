@@ -1,6 +1,10 @@
 /**
  * FlowForge Frontend Configuration
- * Supports optional <meta name="flowforge-api-base" content="..."> or window.__FLOWFORGE_API_BASE_URL__ override.
+ * Priority:
+ * 1. window.__FLOWFORGE_API_BASE_URL__ (explicit runtime override)
+ * 2. <meta name="flowforge-api-base" content="...">
+ * 3. http://localhost:8080/api/v1 when opened via local static dev server (:5500 / file:)
+ * 4. /api/v1 when served behind Nginx / Docker / production reverse proxy
  */
 window.FlowConfig = (() => {
   const metaBase = document
@@ -8,10 +12,16 @@ window.FlowConfig = (() => {
     ?.getAttribute("content")
     ?.trim();
 
+  const isLocalStaticDev =
+    window.location.protocol === "file:" ||
+    window.location.port === "5500";
+
+  const defaultBase = isLocalStaticDev ? "http://localhost:8080/api/v1" : "/api/v1";
+
   const apiBaseUrl =
     (window.__FLOWFORGE_API_BASE_URL__ && String(window.__FLOWFORGE_API_BASE_URL__).trim()) ||
     metaBase ||
-    "http://localhost:8080/api/v1";
+    defaultBase;
 
   return {
     apiBaseUrl

@@ -1,0 +1,10 @@
+target/
+.git/
+.env
+.env.*
+*.log
+.settings/
+.classpath
+.project
+.factorypath
+uploads/

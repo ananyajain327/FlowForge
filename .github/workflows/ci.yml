@@ -1,0 +1,78 @@
+name: FlowForge CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  backend-test-and-build:
+    name: Backend Tests & Package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Maven test suite
+        working-directory: backend
+        run: chmod +x mvnw && ./mvnw clean test -B
+
+      - name: Package production JAR
+        working-directory: backend
+        run: ./mvnw package -DskipTests -B
+
+  frontend-syntax-check:
+    name: Frontend JS Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate all frontend JS files
+        run: |
+          find frontend/assets/js -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  docker-build-verify:
+    name: Docker Compose & Image Build Check
+    runs-on: ubuntu-latest
+    needs: [ backend-test-and-build, frontend-syntax-check ]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate docker-compose.yml
+        env:
+          DB_PASSWORD: ci_placeholder_db_password
+          DB_ROOT_PASSWORD: ci_placeholder_root_password
+          JWT_SECRET: ci_placeholder_jwt_secret_minimum_32_characters
+        run: docker compose config -q
+
+      - name: Build Backend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false
+          load: false
+
+      - name: Build Frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: false
+          load: false

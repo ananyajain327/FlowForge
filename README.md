@@ -32,18 +32,22 @@ Organizations often manage approvals over scattered emails, spreadsheets, and ch
 
 FlowForge is built as a **Modular Monolith** using a clean layered backend:
 
-```text
-Frontend (HTML5 + CSS3 + Bootstrap 5 + Vanilla JS + Chart.js + SVG)
-   │
-   ▼  REST API (JSON + JWT Bearer Auth)
-Backend (Java 21 + Spring Boot 3.x)
-   ├── Controller Layer  -> HTTP routing, DTO validation, role checks
-   ├── Service Layer     -> Business rules, workflow engine, @Transactional boundaries
-   ├── Repository Layer  -> Spring Data JPA parameterized persistence
-   └── Flyway + MySQL 8  -> Versioned relational database schema
+```mermaid
+flowchart LR
+  User["Browser (HTML5 + Bootstrap 5 + Vanilla JS)"] --> Nginx["Nginx Frontend Container (:80)"]
+  Nginx -->|"/api/*"| API["Spring Boot 3 API (:8080)"]
+  Nginx --> Static["Static Pages & Assets"]
+  API --> Sec["Spring Security + JWT + Rate Limiters"]
+  API --> Engine["Workflow, Approval, SLA, Audit, Analytics & AI Modules"]
+  Engine --> DB[("MySQL 8.4 + Flyway V1-V12")]
+  Engine -.->|"Optional"| LLM["Gemini / OpenAI API"]
+  Engine -.->|"Optional"| SMTP["SMTP Mail Server"]
 ```
 
 For full details, see:
+- [Docker & Compose Guide](DOCKER_GUIDE.md)
+- [Production Deployment Guide](DEPLOYMENT.md)
+- [MySQL Backup & Restore Guide](BACKUP_RESTORE.md)
 - [Architecture Guide](docs/architecture.md)
 - [Authentication & RBAC Guide](docs/authentication.md)
 - [Organization, Department & User Management Guide](docs/organization-management.md)
@@ -115,8 +119,7 @@ FlowForge/
 - [x] **Phase 11**: Advanced analytics & business intelligence dashboard (`V11` analytics indexes, 12 executive KPIs, request funnel, approval bottlenecks, workflow & department comparisons, SLA & workload analytics, rule-based insights, and streaming CSV exports)
 - [x] **Phase 12**: AI workflow copilot (`V12` schema, configurable `gemini`/`openai`/`mock` provider abstraction, workflow generator/modifier/explainer, request summarization & task assist, AI analytics insights, multi-turn chat, rate limiting, prompt-injection/schema guardrails, and usage analytics)
 - [x] **Phase 13**: Security hardening, comprehensive testing & bug fixing (auth brute-force rate limiting, HTTP security headers, error suppression, email header injection guard, notification URL validation, `SECURITY_AUDIT.md`, `TESTING.md`, and 62/62 passing backend tests)
-- [ ] **Phase 14**: Testing & security hardening
-- [ ] **Phase 15**: Docker deployment & final documentation
+- [x] **Phase 14**: Docker, deployment & production launch (`backend/Dockerfile`, `frontend/Dockerfile`, `nginx.conf`, `docker-compose.yml`, `application-prod.properties`, GitHub Actions CI, `DEPLOYMENT.md`, `DOCKER_GUIDE.md`, `BACKUP_RESTORE.md`)
 
 ---
 
@@ -178,4 +181,39 @@ On startup, Flyway automatically executes `V1__create_initial_schema.sql` (creat
     }
   }
   ```
-- **Swagger / OpenAPI UI**: `http://localhost:8080/swagger-ui.html`
+- **Swagger / OpenAPI UI** *(dev mode only)*: `http://localhost:8080/swagger-ui.html`
+
+---
+
+## Docker & Production Deployment
+
+Run the full **MySQL 8.4 + Spring Boot + Nginx** stack with Docker Compose:
+
+```bash
+cp .env.example .env
+# Edit .env with strong DB_PASSWORD, DB_ROOT_PASSWORD, and JWT_SECRET
+docker compose up -d --build
+```
+
+- See [DOCKER_GUIDE.md](DOCKER_GUIDE.md) for container architecture and management commands.
+- See [DEPLOYMENT.md](DEPLOYMENT.md) for hosting evaluation, HTTPS reverse-proxy setup, and production checklist.
+- See [BACKUP_RESTORE.md](BACKUP_RESTORE.md) for MySQL backup and restore procedures.
+- See [TESTING.md](TESTING.md) for automated backend, frontend, and manual E2E testing instructions.
+
+---
+
+## Screenshots
+
+- Landing & Authentication (`index.html`, `pages/login.html`)
+- Visual Workflow Builder & AI Copilot (`pages/workflow-builder.html`, `pages/ai-copilot.html`)
+- Executive Analytics & SLA Monitor (`pages/analytics.html`, `pages/sla-monitor.html`)
+
+*(Add production screenshots in `docs/screenshots/` as desired.)*
+
+---
+
+## Future Enhancements
+
+- Distributed rate limiting via Redis for multi-replica horizontal scaling
+- Full-featured document attachment storage (S3 / object storage with antivirus scanning)
+- Live Testcontainers MySQL 8 CI integration tests alongside H2 fast suite
