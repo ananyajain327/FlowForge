@@ -80,6 +80,8 @@ If validation fails on publish, `GlobalExceptionHandler` returns HTTP `400` with
 | `POST` | `/api/v1/workflows/{id}/publish` | `ADMIN` | Validate and publish active draft version |
 | `POST` | `/api/v1/workflows/{id}/duplicate` | `ADMIN` | Clone active configuration as a fresh v1 `DRAFT` |
 | `GET` | `/api/v1/workflows/{id}/versions` | All org roles | Version history (`PUBLISHED` versions only for `APPROVER`/`REQUESTER`) |
+| `GET` | `/api/v1/workflows/{id}/versions/compare?fromVersion=&toVersion=` | All org roles | Compare structural diffs (steps, transitions, fields, SLA) between two versions |
+| `POST` | `/api/v1/workflows/{id}/versions/{versionNumber}/rollback` | `ADMIN` | Publish a previous version's configuration as a new immutable version |
 | `POST` | `/api/v1/workflows/from-template/{templateId}` | `ADMIN` | Instantiate template as an editable `DRAFT` workflow |
 
 ### Workflow Templates (`/api/v1/workflow-templates`)

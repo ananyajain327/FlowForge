@@ -295,6 +295,17 @@ window.FlowApi = (() => {
     return request(`/workflows/${encodeURIComponent(id)}/versions`, { method: "GET" });
   }
 
+  function compareWorkflowVersions(id, fromVersion, toVersion) {
+    const qs = new URLSearchParams({ fromVersion: String(fromVersion), toVersion: String(toVersion) }).toString();
+    return request(`/workflows/${encodeURIComponent(id)}/versions/compare?${qs}`, { method: "GET" });
+  }
+
+  function rollbackWorkflowVersion(id, versionNumber) {
+    return request(`/workflows/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionNumber)}/rollback`, {
+      method: "POST"
+    });
+  }
+
   function listWorkflowTemplates() {
     return request("/workflow-templates", { method: "GET" });
   }
@@ -862,6 +873,8 @@ window.FlowApi = (() => {
     publishWorkflow,
     duplicateWorkflow,
     listWorkflowVersions,
+    compareWorkflowVersions,
+    rollbackWorkflowVersion,
     listWorkflowTemplates,
     getWorkflowTemplate,
     createWorkflowFromTemplate,

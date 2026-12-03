@@ -1231,20 +1231,49 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const res = await window.FlowApi.listWorkflowVersions(workflowId);
       const versions = res.data || [];
-      window.FlowUI.openModal({
+      const versionOptions = versions
+        .map((v) => `<option value="${escapeHtml(v.versionNumber)}">v${escapeHtml(v.versionNumber)} (${escapeHtml(v.status)})</option>`)
+        .join("");
+
+      const compareSection =
+        versions.length >= 2
+          ? `
+            <div class="border rounded p-2 mb-3 bg-light">
+              <div class="small fw-bold mb-2">Compare Versions</div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <select id="ff-ver-from" class="form-select form-select-sm" style="width:auto;">${versionOptions}</select>
+                <span class="small text-muted">to</span>
+                <select id="ff-ver-to" class="form-select form-select-sm" style="width:auto;">${versionOptions}</select>
+                <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-ver-compare-btn">Compare</button>
+              </div>
+              <div id="ff-ver-compare-result" class="mt-2 d-none"></div>
+            </div>
+          `
+          : "";
+
+      const modal = window.FlowUI.openModal({
         title: `Version History — ${workflow.name}`,
+        size: "lg",
         bodyHtml:
           versions.length === 0
             ? `<div class="small text-muted">No versions available.</div>`
             : `
+          ${compareSection}
           <div class="list-group">
             ${versions
               .map(
                 (v) => `
               <div class="list-group-item">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                  <span class="fw-bold small">Version ${escapeHtml(v.versionNumber)}</span>
-                  ${statusBadge(v.status)}
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="fw-bold small">Version ${escapeHtml(v.versionNumber)}</span>
+                    ${statusBadge(v.status)}
+                  </div>
+                  ${
+                    isEditable && v.versionNumber !== workflow.publishedVersionNumber
+                      ? `<button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-ver-rollback-btn" data-version="${escapeHtml(v.versionNumber)}">Rollback &amp; Publish</button>`
+                      : ""
+                  }
                 </div>
                 <div class="small text-secondary">
                   Created by ${escapeHtml(v.createdByName)} on ${escapeHtml(formatDate(v.createdAt))}
@@ -1263,6 +1292,69 @@ document.addEventListener("DOMContentLoaded", () => {
               .join("")}
           </div>
         `
+      });
+
+      if (versions.length >= 2) {
+        const fromSel = document.getElementById("ff-ver-from");
+        const toSel = document.getElementById("ff-ver-to");
+        if (fromSel && toSel) {
+          fromSel.value = String(versions[1].versionNumber);
+          toSel.value = String(versions[0].versionNumber);
+        }
+        document.getElementById("ff-ver-compare-btn")?.addEventListener("click", async () => {
+          const out = document.getElementById("ff-ver-compare-result");
+          if (!out || !fromSel || !toSel) return;
+          out.classList.remove("d-none");
+          out.innerHTML = `<div class="small text-muted">Comparing v${escapeHtml(fromSel.value)} and v${escapeHtml(toSel.value)}...</div>`;
+          try {
+            const cmpRes = await window.FlowApi.compareWorkflowVersions(workflowId, fromSel.value, toSel.value);
+            const d = cmpRes.data;
+            const renderGroup = (title, items, cls) =>
+              items && items.length
+                ? `<div class="small fw-semibold ${cls} mt-1">${escapeHtml(title)}</div><ul class="small mb-1">${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>`
+                : "";
+            out.innerHTML = `
+              <div class="border rounded p-2 bg-white">
+                <div class="small fw-bold mb-1">${escapeHtml(d.summary)}</div>
+                ${renderGroup("Steps Added", d.stepsAdded, "text-success")}
+                ${renderGroup("Steps Removed", d.stepsRemoved, "text-danger")}
+                ${renderGroup("Steps Modified", d.stepsModified, "text-warning")}
+                ${renderGroup("Transitions Added", d.transitionsAdded, "text-success")}
+                ${renderGroup("Transitions Removed", d.transitionsRemoved, "text-danger")}
+                ${renderGroup("Form Fields Added", d.fieldsAdded, "text-success")}
+                ${renderGroup("Form Fields Removed", d.fieldsRemoved, "text-danger")}
+                ${renderGroup("Form Fields Modified", d.fieldsModified, "text-warning")}
+                ${renderGroup("SLA Changes", d.slaChanges, "text-info")}
+              </div>
+            `;
+          } catch (err) {
+            out.innerHTML = `<div class="small text-danger">${escapeHtml(err.message || "Comparison failed.")}</div>`;
+          }
+        });
+      }
+
+      document.querySelectorAll(".ff-ver-rollback-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetVer = btn.dataset.version;
+          modal?.hide();
+          window.FlowUI.confirmAction({
+            title: `Rollback to Version ${targetVer}?`,
+            message: `This preserves all existing version snapshots and publishes v${targetVer}'s configuration as a new version. In-flight requests continue on their original version.`,
+            confirmLabel: "Rollback & Publish",
+            confirmClass: "ff-btn-primary",
+            onConfirm: async (confirmModal) => {
+              confirmModal.hide();
+              try {
+                const rbRes = await window.FlowApi.rollbackWorkflowVersion(workflowId, targetVer);
+                hydrateFromWorkflow(rbRes.data);
+                setDirty(false);
+                window.FlowUI.toast(`Rolled back from v${targetVer} and published as v${rbRes.data.publishedVersionNumber}!`, "success");
+              } catch (err) {
+                window.FlowUI.toast(err.message || "Rollback failed.", "danger");
+              }
+            }
+          });
+        });
       });
     } catch (err) {
       window.FlowUI.toast(err.message || "Could not load version history.", "danger");

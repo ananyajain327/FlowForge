@@ -32,6 +32,7 @@ import com.flowforge.workflow.dto.WorkflowStepDto;
 import com.flowforge.workflow.dto.WorkflowSummaryResponse;
 import com.flowforge.workflow.dto.WorkflowTransitionDto;
 import com.flowforge.workflow.dto.WorkflowValidationResponse;
+import com.flowforge.workflow.dto.WorkflowVersionCompareResponse;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -46,11 +47,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -503,6 +508,264 @@ public class WorkflowService {
             .filter(v -> privileged || v.getStatus() == WorkflowVersionStatus.PUBLISHED)
             .map(this::buildVersionResponse)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public WorkflowVersionCompareResponse compareVersions(
+        CustomUserDetails principal,
+        UUID workflowId,
+        int fromVersionNumber,
+        int toVersionNumber
+    ) {
+        Workflow workflow = findWorkflowInOrg(principal.getOrganizationId(), workflowId);
+        boolean privileged = isAdminOrManager(principal);
+
+        WorkflowVersion fromEntity = versionRepository
+            .findByWorkflowIdAndVersionNumber(workflow.getId(), fromVersionNumber)
+            .orElseThrow(() -> new ResourceNotFoundException("Source workflow version v" + fromVersionNumber + " not found"));
+        WorkflowVersion toEntity = versionRepository
+            .findByWorkflowIdAndVersionNumber(workflow.getId(), toVersionNumber)
+            .orElseThrow(() -> new ResourceNotFoundException("Target workflow version v" + toVersionNumber + " not found"));
+
+        if (!privileged && (fromEntity.getStatus() == WorkflowVersionStatus.DRAFT || toEntity.getStatus() == WorkflowVersionStatus.DRAFT)) {
+            throw new AccessDeniedException("You do not have permission to compare draft workflow versions");
+        }
+
+        WorkflowVersionResponse from = buildVersionResponse(fromEntity);
+        WorkflowVersionResponse to = buildVersionResponse(toEntity);
+
+        Map<String, WorkflowStepDto> fromSteps = new LinkedHashMap<>();
+        (from.steps() != null ? from.steps() : List.<WorkflowStepDto>of())
+            .forEach(s -> fromSteps.put(s.stepKey(), s));
+        Map<String, WorkflowStepDto> toSteps = new LinkedHashMap<>();
+        (to.steps() != null ? to.steps() : List.<WorkflowStepDto>of())
+            .forEach(s -> toSteps.put(s.stepKey(), s));
+
+        List<String> stepsAdded = new ArrayList<>();
+        List<String> stepsRemoved = new ArrayList<>();
+        List<String> stepsModified = new ArrayList<>();
+
+        toSteps.forEach((key, s) -> {
+            WorkflowStepDto prev = fromSteps.get(key);
+            if (prev == null) {
+                stepsAdded.add(s.name() + " (" + s.stepKey() + ", " + s.stepType() + ")");
+            } else {
+                List<String> diffs = new ArrayList<>();
+                if (!Objects.equals(prev.name(), s.name())) diffs.add("name: '" + prev.name() + "' -> '" + s.name() + "'");
+                if (!Objects.equals(prev.stepType(), s.stepType())) diffs.add("type: " + prev.stepType() + " -> " + s.stepType());
+                if (!Objects.equals(prev.approvalPolicy(), s.approvalPolicy())) diffs.add("policy: " + prev.approvalPolicy() + " -> " + s.approvalPolicy());
+                if (!Objects.equals(prev.assigneeType(), s.assigneeType()) || !Objects.equals(prev.assigneeRole(), s.assigneeRole())) {
+                    diffs.add("assignee: " + prev.assigneeType() + "/" + prev.assigneeRole() + " -> " + s.assigneeType() + "/" + s.assigneeRole());
+                }
+                if (!Objects.equals(prev.approvalDeadlineHours(), s.approvalDeadlineHours())) {
+                    diffs.add("deadlineHours: " + prev.approvalDeadlineHours() + " -> " + s.approvalDeadlineHours());
+                }
+                if (!diffs.isEmpty()) {
+                    stepsModified.add(s.name() + " (" + s.stepKey() + "): " + String.join(", ", diffs));
+                }
+            }
+        });
+        fromSteps.forEach((key, prev) -> {
+            if (!toSteps.containsKey(key)) {
+                stepsRemoved.add(prev.name() + " (" + prev.stepKey() + ", " + prev.stepType() + ")");
+            }
+        });
+
+        Set<String> fromTransitions = new LinkedHashSet<>();
+        (from.transitions() != null ? from.transitions() : List.<WorkflowTransitionDto>of())
+            .forEach(t -> fromTransitions.add(t.fromStepKey() + " -> " + t.toStepKey() + " [" + t.routeType() + "]"));
+        Set<String> toTransitions = new LinkedHashSet<>();
+        (to.transitions() != null ? to.transitions() : List.<WorkflowTransitionDto>of())
+            .forEach(t -> toTransitions.add(t.fromStepKey() + " -> " + t.toStepKey() + " [" + t.routeType() + "]"));
+
+        List<String> transitionsAdded = toTransitions.stream().filter(t -> !fromTransitions.contains(t)).toList();
+        List<String> transitionsRemoved = fromTransitions.stream().filter(t -> !toTransitions.contains(t)).toList();
+
+        Map<String, FormFieldDto> fromFields = new LinkedHashMap<>();
+        if (from.form() != null && from.form().fields() != null) {
+            from.form().fields().forEach(f -> fromFields.put(f.fieldKey(), f));
+        }
+        Map<String, FormFieldDto> toFields = new LinkedHashMap<>();
+        if (to.form() != null && to.form().fields() != null) {
+            to.form().fields().forEach(f -> toFields.put(f.fieldKey(), f));
+        }
+
+        List<String> fieldsAdded = new ArrayList<>();
+        List<String> fieldsRemoved = new ArrayList<>();
+        List<String> fieldsModified = new ArrayList<>();
+
+        toFields.forEach((key, f) -> {
+            FormFieldDto prev = fromFields.get(key);
+            if (prev == null) {
+                fieldsAdded.add(f.label() + " (" + f.fieldKey() + ", " + f.fieldType() + ")");
+            } else {
+                List<String> diffs = new ArrayList<>();
+                if (!Objects.equals(prev.label(), f.label())) diffs.add("label");
+                if (!Objects.equals(prev.fieldType(), f.fieldType())) diffs.add("type: " + prev.fieldType() + " -> " + f.fieldType());
+                if (prev.required() != f.required()) diffs.add("required: " + prev.required() + " -> " + f.required());
+                if (!diffs.isEmpty()) {
+                    fieldsModified.add(f.label() + " (" + f.fieldKey() + "): " + String.join(", ", diffs));
+                }
+            }
+        });
+        fromFields.forEach((key, prev) -> {
+            if (!toFields.containsKey(key)) {
+                fieldsRemoved.add(prev.label() + " (" + prev.fieldKey() + ", " + prev.fieldType() + ")");
+            }
+        });
+
+        List<String> slaChanges = new ArrayList<>();
+        SlaConfigDto slaFrom = from.slaConfig();
+        SlaConfigDto slaTo = to.slaConfig();
+        if (!Objects.equals(slaFrom != null ? slaFrom.defaultTargetHours() : null, slaTo != null ? slaTo.defaultTargetHours() : null)) {
+            slaChanges.add("Default SLA Target Hours: "
+                + (slaFrom != null ? slaFrom.defaultTargetHours() : null) + " -> "
+                + (slaTo != null ? slaTo.defaultTargetHours() : null));
+        }
+        if (!Objects.equals(slaFrom != null ? slaFrom.reminderBeforeHours() : null, slaTo != null ? slaTo.reminderBeforeHours() : null)) {
+            slaChanges.add("Reminder Before Hours: "
+                + (slaFrom != null ? slaFrom.reminderBeforeHours() : null) + " -> "
+                + (slaTo != null ? slaTo.reminderBeforeHours() : null));
+        }
+        if (!Objects.equals(slaFrom != null ? slaFrom.escalationEnabled() : null, slaTo != null ? slaTo.escalationEnabled() : null)) {
+            slaChanges.add("Escalation Enabled: "
+                + (slaFrom != null ? slaFrom.escalationEnabled() : null) + " -> "
+                + (slaTo != null ? slaTo.escalationEnabled() : null));
+        }
+
+        int totalDiffs = stepsAdded.size() + stepsRemoved.size() + stepsModified.size()
+            + transitionsAdded.size() + transitionsRemoved.size()
+            + fieldsAdded.size() + fieldsRemoved.size() + fieldsModified.size()
+            + slaChanges.size();
+        String summary = totalDiffs == 0
+            ? "No structural differences between v" + fromVersionNumber + " and v" + toVersionNumber + "."
+            : String.format(
+                "v%d -> v%d: %d step change(s), %d transition change(s), %d form field change(s), %d SLA change(s).",
+                fromVersionNumber, toVersionNumber,
+                stepsAdded.size() + stepsRemoved.size() + stepsModified.size(),
+                transitionsAdded.size() + transitionsRemoved.size(),
+                fieldsAdded.size() + fieldsRemoved.size() + fieldsModified.size(),
+                slaChanges.size()
+            );
+
+        return new WorkflowVersionCompareResponse(
+            workflow.getId(),
+            workflow.getName(),
+            fromVersionNumber,
+            toVersionNumber,
+            summary,
+            List.copyOf(stepsAdded),
+            List.copyOf(stepsRemoved),
+            List.copyOf(stepsModified),
+            List.copyOf(transitionsAdded),
+            List.copyOf(transitionsRemoved),
+            List.copyOf(fieldsAdded),
+            List.copyOf(fieldsRemoved),
+            List.copyOf(fieldsModified),
+            List.copyOf(slaChanges)
+        );
+    }
+
+    @Transactional
+    public WorkflowResponse rollbackToVersion(
+        CustomUserDetails principal,
+        UUID workflowId,
+        int targetVersionNumber
+    ) {
+        UUID organizationId = principal.getOrganizationId();
+        Workflow workflow = findWorkflowInOrg(organizationId, workflowId);
+        if (workflow.getStatus() == WorkflowStatus.ARCHIVED) {
+            throw new BadRequestException("Archived workflows cannot be rolled back. Restore to draft first.");
+        }
+
+        WorkflowVersion targetVersion = versionRepository
+            .findByWorkflowIdAndVersionNumber(workflow.getId(), targetVersionNumber)
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow version v" + targetVersionNumber + " not found"));
+
+        WorkflowVersionResponse snapshot = buildVersionResponse(targetVersion);
+        WorkflowValidationResponse validation = validationService.validate(
+            organizationId,
+            workflow.getName(),
+            snapshot.slaConfig(),
+            snapshot.form(),
+            snapshot.steps(),
+            snapshot.transitions()
+        );
+        if (!validation.valid()) {
+            throw new WorkflowValidationException(
+                "Cannot rollback to v" + targetVersionNumber + ": validation failed with " + validation.errors().size() + " error(s).",
+                validation
+            );
+        }
+
+        // Preserve all existing published snapshots immutably; create a new published version
+        List<WorkflowVersion> previousPublished = versionRepository.findByWorkflowIdAndStatus(
+            workflow.getId(), WorkflowVersionStatus.PUBLISHED
+        );
+        for (WorkflowVersion prev : previousPublished) {
+            prev.setStatus(WorkflowVersionStatus.ARCHIVED);
+            versionRepository.save(prev);
+        }
+
+        User actor = findActor(organizationId, principal.getId());
+        int nextVersionNum = workflow.getCurrentVersionNumber() + 1;
+
+        WorkflowVersion rolledBackVersion = new WorkflowVersion();
+        rolledBackVersion.setWorkflow(workflow);
+        rolledBackVersion.setVersionNumber(nextVersionNum);
+        rolledBackVersion.setStatus(WorkflowVersionStatus.PUBLISHED);
+        rolledBackVersion.setCreatedBy(actor);
+        rolledBackVersion.setPublishedBy(actor);
+        rolledBackVersion.setPublishedAt(Instant.now());
+        rolledBackVersion.setSlaConfigJson(targetVersion.getSlaConfigJson());
+        WorkflowVersion savedVersion = versionRepository.save(rolledBackVersion);
+
+        persistVersionDefinition(
+            organizationId,
+            savedVersion,
+            snapshot.form(),
+            snapshot.steps() != null ? snapshot.steps() : List.of(),
+            snapshot.transitions() != null ? snapshot.transitions() : List.of()
+        );
+
+        workflow.setCurrentVersionNumber(nextVersionNum);
+        workflow.setPublishedVersionNumber(nextVersionNum);
+        workflow.setStatus(WorkflowStatus.PUBLISHED);
+        workflow.setUpdatedBy(actor);
+        Workflow savedWorkflow = workflowRepository.save(workflow);
+
+        NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
+            .organizationId(organizationId)
+            .recipientUserId(actor.getId())
+            .recipientEmail(actor.getEmail())
+            .recipientName(actor.getFullName())
+            .type(NotificationType.WORKFLOW_PUBLISHED)
+            .priority(NotificationPriority.NORMAL)
+            .title("Workflow rolled back & published: " + savedWorkflow.getName())
+            .message("Rolled back configuration from v" + targetVersionNumber + " and published as v" + nextVersionNum + ".")
+            .relatedWorkflowId(savedWorkflow.getId())
+            .actionUrl("/pages/workflows.html")
+            .dedupKey("wf-rb:" + savedWorkflow.getId() + ":v" + nextVersionNum)
+            .build());
+
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
+            .organizationId(organizationId)
+            .actorUserId(actor.getId())
+            .actorName(actor.getFullName())
+            .actorRole(principal.getAuthorities().toString())
+            .action("WORKFLOW_ROLLED_BACK")
+            .entityType("WORKFLOW")
+            .entityId(savedWorkflow.getId().toString())
+            .entityDisplay(savedWorkflow.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .previousState("version=" + (nextVersionNum - 1))
+            .newState("status=PUBLISHED,version=" + nextVersionNum + ",fromVersion=" + targetVersionNumber)
+            .build());
+
+        log.info("Rolled back workflow id={} from v{} to new published v{} by={} orgId={}",
+            savedWorkflow.getId(), targetVersionNumber, nextVersionNum, actor.getId(), organizationId);
+
+        return buildWorkflowResponse(savedWorkflow, savedVersion);
     }
 
     private void clearVersionDefinition(UUID versionId) {

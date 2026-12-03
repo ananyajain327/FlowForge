@@ -10,6 +10,7 @@ import com.flowforge.workflow.dto.WorkflowRequest;
 import com.flowforge.workflow.dto.WorkflowResponse;
 import com.flowforge.workflow.dto.WorkflowSummaryResponse;
 import com.flowforge.workflow.dto.WorkflowValidationResponse;
+import com.flowforge.workflow.dto.WorkflowVersionCompareResponse;
 import com.flowforge.workflow.dto.WorkflowVersionResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -186,6 +187,39 @@ public class WorkflowController {
     ) {
         return ResponseEntity.ok(
             ApiResponse.ok("Workflow versions fetched successfully", workflowService.listVersions(principal, id))
+        );
+    }
+
+    @GetMapping("/{id}/versions/compare")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'APPROVER', 'REQUESTER')")
+    @Operation(summary = "Compare two versions of a workflow")
+    public ResponseEntity<ApiResponse<WorkflowVersionCompareResponse>> compareVersions(
+        @PathVariable UUID id,
+        @RequestParam int fromVersion,
+        @RequestParam int toVersion,
+        @AuthenticationPrincipal CustomUserDetails principal
+    ) {
+        return ResponseEntity.ok(
+            ApiResponse.ok(
+                "Workflow version comparison completed",
+                workflowService.compareVersions(principal, id, fromVersion, toVersion)
+            )
+        );
+    }
+
+    @PostMapping("/{id}/versions/{versionNumber}/rollback")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Rollback to a previous workflow version by publishing its configuration as a new version (ADMIN only)")
+    public ResponseEntity<ApiResponse<WorkflowResponse>> rollbackVersion(
+        @PathVariable UUID id,
+        @PathVariable int versionNumber,
+        @AuthenticationPrincipal CustomUserDetails principal
+    ) {
+        return ResponseEntity.ok(
+            ApiResponse.ok(
+                "Workflow rolled back and published as new version",
+                workflowService.rollbackToVersion(principal, id, versionNumber)
+            )
         );
     }
 
