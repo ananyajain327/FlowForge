@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -71,6 +72,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(ApiResponse.error("Resource was modified concurrently. Please refresh and retry.", "CONCURRENT_MODIFICATION"));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        if (DataIntegrityViolationClassifier.isWorkflowInstanceIdempotencyConflict(ex)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error("A workflow instance with this idempotency key already exists", "WORKFLOW_INSTANCE_CONFLICT"));
+        }
+        if (DataIntegrityViolationClassifier.isRequestIdempotencyConflict(ex)) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.error("A request with this idempotency key already exists", "CONFLICT"));
+        }
+        log.error("Unhandled data integrity violation", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ApiResponse.error("An unexpected internal error occurred", "INTERNAL_SERVER_ERROR"));
     }
 
     @ExceptionHandler(BadRequestException.class)

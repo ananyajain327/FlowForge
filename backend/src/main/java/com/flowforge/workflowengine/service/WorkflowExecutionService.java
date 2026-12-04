@@ -147,7 +147,16 @@ public class WorkflowExecutionService {
         instance.setStatus(InstanceStatus.RUNNING);
         instance.setIdempotencyKey(request.idempotencyKey());
         instance.setStartedAt(Instant.now());
-        instance = instanceRepository.save(instance);
+        try {
+            instance = instanceRepository.saveAndFlush(instance);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            if (request.idempotencyKey() != null
+                && com.flowforge.common.exception.DataIntegrityViolationClassifier.isWorkflowInstanceIdempotencyConflict(ex)) {
+                throw new WorkflowInstanceConflictException(
+                    "A workflow instance with idempotency key '" + request.idempotencyKey() + "' already exists");
+            }
+            throw ex;
+        }
 
         if (onInstanceCreated != null) {
             onInstanceCreated.accept(instance);

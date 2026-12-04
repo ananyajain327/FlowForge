@@ -34,6 +34,8 @@ public interface ServiceRequestRepository extends JpaRepository<ServiceRequest, 
 
     boolean existsByOrganizationIdAndIdempotencyKey(UUID organizationId, String idempotencyKey);
 
+    Optional<ServiceRequest> findByOrganizationIdAndIdempotencyKey(UUID organizationId, String idempotencyKey);
+
     @Query(
         value = """
             SELECT r FROM ServiceRequest r

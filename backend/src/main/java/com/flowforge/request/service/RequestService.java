@@ -105,9 +105,10 @@ public class RequestService {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
         UUID userId = NullSafe.uuid(principal.getId());
 
-        if (dto.idempotencyKey() != null && requestRepository.existsByOrganizationIdAndIdempotencyKey(orgId, dto.idempotencyKey())) {
-            throw new ConflictException(
-                "A request with idempotency key '" + dto.idempotencyKey() + "' already exists");
+        if (dto.idempotencyKey() != null) {
+            requestRepository.findByOrganizationIdAndIdempotencyKey(orgId, dto.idempotencyKey())
+                .ifPresent(existing -> { throw new ConflictException(
+                    "A request with idempotency key '" + dto.idempotencyKey() + "' already exists"); });
         }
 
         Workflow workflow = workflowRepository.findByIdAndOrganizationIdWithDetails(dto.workflowId(), orgId)
@@ -143,7 +144,15 @@ public class RequestService {
 
         req.setStatus(RequestStatus.SUBMITTED);
         req.setSubmittedAt(Instant.now());
-        req = requestRepository.saveAndFlush(req);
+        try {
+            req = requestRepository.saveAndFlush(req);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            if (dto.idempotencyKey() != null
+                && com.flowforge.common.exception.DataIntegrityViolationClassifier.isRequestIdempotencyConflict(ex)) {
+                throw new ConflictException("A request with idempotency key '" + dto.idempotencyKey() + "' already exists");
+            }
+            throw ex;
+        }
         recordActivity(req, requester, "REQUEST_SUBMITTED", "Submitted request " + req.getRequestNumber());
 
         launchWorkflowExecution(principal, req, dto.formData(), dto.idempotencyKey());

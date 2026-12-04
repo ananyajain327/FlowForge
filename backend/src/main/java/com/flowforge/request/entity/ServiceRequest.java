@@ -34,9 +34,9 @@ import java.util.UUID;
 @Table(
     name = "requests",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uq_requests_number", columnNames = {"request_number"}),
+        @UniqueConstraint(name = "uq_requests_org_number", columnNames = {"organization_id", "request_number"}),
         @UniqueConstraint(name = "uq_requests_instance_id", columnNames = {"workflow_instance_id"}),
-        @UniqueConstraint(name = "uq_requests_idempotency", columnNames = {"idempotency_key"})
+        @UniqueConstraint(name = "uq_requests_org_idempotency", columnNames = {"organization_id", "idempotency_key"})
     }
 )
 public class ServiceRequest extends BaseEntity {
