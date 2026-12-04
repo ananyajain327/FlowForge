@@ -63,6 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(properties = "flowforge.mail.scheduler-enabled=false")
 @Transactional
 class Phase13SecurityHardeningIntegrationTest {
 

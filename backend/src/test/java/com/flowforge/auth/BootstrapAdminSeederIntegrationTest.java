@@ -32,6 +32,17 @@ class BootstrapAdminSeederIntegrationTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @org.junit.jupiter.api.BeforeEach
+    void isolateAdminState() {
+        // Ensure deterministic baseline regardless of committed data from other test classes.
+        // Runs inside this test's transaction so changes roll back and do not affect other tests.
+        userRepository.findAll().forEach(u -> {
+            if (u.getRoles().removeIf(r -> r.getName() == RoleName.ADMIN)) {
+                userRepository.saveAndFlush(u);
+            }
+        });
+    }
+
     @Test
     void createsFirstAdminWhenNoneExistsAndCredentialsProvided() throws Exception {
         long adminsBefore = userRepository.countByRoles_Name(RoleName.ADMIN);

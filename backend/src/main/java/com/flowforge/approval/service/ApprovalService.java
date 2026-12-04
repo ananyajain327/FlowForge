@@ -203,8 +203,8 @@ public class ApprovalService {
         slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_REJECTED", "Rejected: " + req.reason());
 
-        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
-            task, actor, ApprovalDecision.REJECTED, req.comments(), req.reason(), req.internalOnly(), now)));
+        saveTerminalDecision(buildRecord(
+            task, actor, ApprovalDecision.REJECTED, req.comments(), req.reason(), req.internalOnly(), now));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -266,8 +266,8 @@ public class ApprovalService {
         slaLifecycleService.completeSlaForTask(task);
         recordTaskActivity(task, actor, "TASK_SENT_BACK", "Sent back: " + req.reason());
 
-        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
-            task, actor, ApprovalDecision.SENT_BACK, req.comments(), req.reason(), false, now)));
+        saveTerminalDecision(buildRecord(
+            task, actor, ApprovalDecision.SENT_BACK, req.comments(), req.reason(), false, now));
 
         WorkflowInstance instance = task.getWorkflowInstance();
         WorkflowStep step = task.getWorkflowStep();
@@ -557,16 +557,29 @@ public class ApprovalService {
         ServiceRequest sr = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
 
-        boolean canSeeInternal = principal.getRoleNames().contains("ADMIN")
-            || principal.getRoleNames().contains("MANAGER")
-            || principal.getRoleNames().contains("APPROVER");
-
-        if (!canSeeInternal && !sr.getRequester().getId().equals(principal.getId())) {
+        List<WorkflowTask> requestTasks = taskRepository.findByRequestIdAndOrganizationIdOrderByCreatedAtAsc(requestId, orgId);
+        if (!authorizationService.canViewRequestRevisions(principal, sr, requestTasks)) {
             throw new AccessDeniedException("You do not have permission to view this approval history");
         }
 
+        boolean isPrivileged = authorizationService.isPrivileged(principal);
+        boolean isRequester = authorizationService.isRequestOwner(principal, sr);
+
         return approvalRecordRepository.findByRequestIdAndOrgOrderByDecidedAtAsc(requestId, orgId).stream()
-            .filter(r -> canSeeInternal || !r.isInternalOnly())
+            .filter(r -> {
+                // Internal-only notes are never exposed to the plain requester/owner view.
+                if (!r.isInternalOnly()) {
+                    return true;
+                }
+                if (isPrivileged) {
+                    return true;
+                }
+                // An assigned/eligible approver (or a participant) may see internal notes for tasks they are related to.
+                return requestTasks.stream()
+                    .anyMatch(t -> t.getId().equals(r.getTask().getId())
+                        && (authorizationService.isTaskAssignedOrEligible(principal, t)
+                            || r.getApprover().getId().equals(principal.getId())));
+            })
             .map(this::toRecordDto)
             .toList();
     }
@@ -721,6 +734,20 @@ public class ApprovalService {
 
     private void preventDuplicateDecision(WorkflowTask task) {
         if (approvalRecordRepository.existsByTaskIdAndDecisionIn(task.getId(), TERMINAL_TASK_DECISIONS)) {
+            throw new ConflictException("A terminal decision has already been recorded for this task");
+        }
+    }
+
+    /**
+     * Persists a terminal approval decision atomically. The DB unique constraint
+     * (uq_approvals_task_terminal on task_id + terminal_flag) is the final guard
+     * against concurrent double-decisions; we translate its violation to a 409.
+     */
+    private void saveTerminalDecision(ApprovalRecord record) {
+        record.setTerminalFlag(Boolean.TRUE);
+        try {
+            approvalRecordRepository.saveAndFlush(Objects.requireNonNull(record));
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
             throw new ConflictException("A terminal decision has already been recorded for this task");
         }
     }

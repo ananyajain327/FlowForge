@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +33,7 @@ public class EmailDeliveryService {
     private final EmailDeliveryJobRepository jobRepository;
     private final MailProperties mailProperties;
     private final ObjectProvider<JavaMailSender> mailSenderProvider;
+    private final Clock clock;
 
     @Transactional
     public EmailDeliveryJob enqueueEmail(
@@ -82,7 +84,7 @@ public class EmailDeliveryService {
             return 0;
         }
 
-        List<EmailDeliveryJob> dueJobs = jobRepository.findDueJobs(Instant.now(), PageRequest.of(0, 25));
+        List<EmailDeliveryJob> dueJobs = jobRepository.findDueJobs(Instant.now(clock), PageRequest.of(0, 25));
         int processed = 0;
         for (EmailDeliveryJob job : dueJobs) {
             deliverJob(job, sender);
@@ -104,7 +106,7 @@ public class EmailDeliveryService {
         }
 
         job.setStatus(EmailDeliveryStatus.RETRYING);
-        job.setNextRetryAt(Instant.now());
+        job.setNextRetryAt(Instant.now(clock));
         if (job.getRetryCount() >= job.getMaxRetries()) {
             job.setMaxRetries(job.getRetryCount() + 1);
         }
@@ -165,7 +167,7 @@ public class EmailDeliveryService {
             sender.send(mimeMessage);
 
             job.setStatus(EmailDeliveryStatus.SENT);
-            job.setSentAt(Instant.now());
+            job.setSentAt(Instant.now(clock));
             job.setLastError(null);
             job.setNextRetryAt(null);
             jobRepository.save(job);
@@ -181,7 +183,7 @@ public class EmailDeliveryService {
             } else {
                 long delaySeconds = Math.max(0L, mailProperties.getRetryDelaySeconds()) * nextRetryCount;
                 job.setStatus(EmailDeliveryStatus.RETRYING);
-                job.setNextRetryAt(delaySeconds == 0L ? null : Instant.now().plusSeconds(delaySeconds));
+                job.setNextRetryAt(delaySeconds == 0L ? Instant.now(clock) : Instant.now(clock).plusSeconds(delaySeconds));
                 log.warn("Email delivery failed (attempt {}/{}), scheduled retry at {} for job={}",
                     nextRetryCount, job.getMaxRetries(), job.getNextRetryAt(), job.getId());
             }

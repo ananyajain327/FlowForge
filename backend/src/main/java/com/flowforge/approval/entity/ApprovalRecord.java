@@ -76,6 +76,14 @@ public class ApprovalRecord {
     @Column(name = "internal_only", nullable = false)
     private boolean internalOnly;
 
+    /**
+     * DB-level guard for F-05: TRUE for terminal decisions (APPROVED/REJECTED/SENT_BACK),
+     * NULL for non-terminal records. Paired with UNIQUE(task_id, terminal_flag) so at most
+     * one terminal decision can ever exist per task, even under concurrent transactions.
+     */
+    @Column(name = "terminal_flag")
+    private Boolean terminalFlag;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "delegated_from_user_id")
     private User delegatedFrom;

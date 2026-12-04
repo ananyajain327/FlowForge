@@ -93,6 +93,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.test.context.TestPropertySource(properties = "flowforge.mail.scheduler-enabled=false")
 @Transactional
 class Phase10NotificationAndAuditIntegrationTest {
 
@@ -345,6 +346,10 @@ class Phase10NotificationAndAuditIntegrationTest {
 
     @Test
     void emailDeliveryModesRetryAndDuplicatePrevention() throws Exception {
+        // Isolate from leftover PENDING/RETRYING jobs committed by other test classes in the shared H2 DB.
+        emailJobRepository.deleteAll();
+        emailJobRepository.flush();
+
         mailProperties.setMaxRetries(2);
         mailProperties.setRetryDelaySeconds(0);
 
@@ -357,6 +362,7 @@ class Phase10NotificationAndAuditIntegrationTest {
             org.getId(), requester.getId(), requester.getEmail(),
             "TASK_ASSIGNED", "Task Subject", "<p>Hi</p>", "Hi", "email-dedup-1");
         assertEquals(null, dup);
+        emailJobRepository.flush();
 
         // Disabled mode leaves job PENDING (never falsely marks SENT)
         mailProperties.setEnabled(false);
@@ -373,12 +379,12 @@ class Phase10NotificationAndAuditIntegrationTest {
         mailProperties.setMaxRetries(2);
         mailProperties.setRetryDelaySeconds(0);
 
-        emailDeliveryService.processPendingJobs();
+        assertEquals(1, emailDeliveryService.processPendingJobs());
         EmailDeliveryJob afterFirstFail = emailJobRepository.findById(NullSafe.uuid(job1.getId())).orElseThrow();
         assertEquals(EmailDeliveryStatus.RETRYING, afterFirstFail.getStatus());
         assertEquals(1, afterFirstFail.getRetryCount());
 
-        emailDeliveryService.processPendingJobs();
+        assertEquals(1, emailDeliveryService.processPendingJobs());
         EmailDeliveryJob afterSecondFail = emailJobRepository.findById(NullSafe.uuid(job1.getId())).orElseThrow();
         assertEquals(EmailDeliveryStatus.FAILED, afterSecondFail.getStatus());
         assertEquals(2, afterSecondFail.getRetryCount());
