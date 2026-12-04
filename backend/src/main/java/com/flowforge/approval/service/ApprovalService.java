@@ -34,6 +34,7 @@ import com.flowforge.request.entity.RequestActivity;
 import com.flowforge.request.entity.ServiceRequest;
 import com.flowforge.request.repository.RequestActivityRepository;
 import com.flowforge.request.repository.ServiceRequestRepository;
+import com.flowforge.security.AuthorizationService;
 import com.flowforge.security.CustomUserDetails;
 import com.flowforge.sla.service.SlaLifecycleService;
 import com.flowforge.task.TaskStatus;
@@ -95,7 +96,7 @@ public class ApprovalService {
     private final SlaLifecycleService slaLifecycleService;
     private final WorkflowJsonMapper workflowJsonMapper;
     private final ApplicationEventPublisher eventPublisher;
-
+    private final AuthorizationService authorizationService;
     @Transactional
     public TaskApprovalDetailsResponse approveTask(
         CustomUserDetails principal,
@@ -576,12 +577,8 @@ public class ApprovalService {
         ServiceRequest req = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
 
-        boolean isPrivileged = principal.getRoleNames().contains("ADMIN") || principal.getRoleNames().contains("MANAGER");
-        boolean isOwner = req.getRequester().getId().equals(principal.getId());
-        boolean isTaskApprover = taskRepository.findByRequestIdAndOrganizationIdOrderByCreatedAtAsc(requestId, orgId)
-            .stream()
-            .anyMatch(t -> isTaskAssignedOrEligibleForUser(principal, t));
-        if (!isPrivileged && !isOwner && !isTaskApprover) {
+        List<WorkflowTask> requestTasks = taskRepository.findByRequestIdAndOrganizationIdOrderByCreatedAtAsc(requestId, orgId);
+        if (!authorizationService.canViewRequestRevisions(principal, req, requestTasks)) {
             throw new AccessDeniedException("You do not have permission to view revisions for this request");
         }
 
@@ -604,11 +601,7 @@ public class ApprovalService {
         WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
 
-        boolean isPrivileged = principal.getRoleNames().contains("ADMIN") || principal.getRoleNames().contains("MANAGER");
-        boolean isTaskApprover = isTaskAssignedOrEligibleForUser(principal, task);
-        boolean isRequester = task.getRequest() != null
-            ? task.getRequest().getRequester().getId().equals(principal.getId())
-            : task.getWorkflowInstance().getInitiatedBy().getId().equals(principal.getId());
+        ServiceRequest request = task.getRequest();
 
         List<DelegationRecordDto> delegations = delegationRepository
             .findByTaskIdAndOrgOrderByDelegatedAtAsc(task.getId(), orgId).stream()
@@ -629,7 +622,7 @@ public class ApprovalService {
                 d -> d.fromUserId().equals(principal.getId()) || d.toUserId().equals(principal.getId()))
             || rawDecisions.stream().anyMatch(d -> d.approverUserId().equals(principal.getId()));
 
-        if (!isPrivileged && !isTaskApprover && !isRequester && !isParticipant) {
+        if (!authorizationService.canViewTaskApprovalDetails(principal, task, request, isParticipant)) {
             throw new AccessDeniedException("You do not have permission to view approval details for this task");
         }
 
@@ -641,10 +634,11 @@ public class ApprovalService {
                 task.getWorkflowInstance().getId(), task.getWorkflowStep().getId())
             .orElse(null);
 
-        boolean canSeeInternal = isPrivileged || isTaskApprover || isParticipant;
+        boolean canSeeSensitive = authorizationService.canSeeSensitiveApprovalData(principal, task, isParticipant);
         List<ApprovalRecordDto> decisions = rawDecisions.stream()
-            .filter(d -> canSeeInternal || !d.internalOnly())
+            .filter(d -> canSeeSensitive || !d.internalOnly())
             .toList();
+        List<DelegationRecordDto> visibleDelegations = canSeeSensitive ? delegations : List.of();
 
         boolean canAct = isTaskActionableByUser(principal, task);
 
@@ -660,7 +654,7 @@ public class ApprovalService {
             task.getWorkflowStep().isAllowReassignment(),
             canAct,
             decisions,
-            delegations
+            visibleDelegations
         );
     }
 

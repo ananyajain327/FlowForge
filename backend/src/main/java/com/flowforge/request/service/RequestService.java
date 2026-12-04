@@ -29,8 +29,11 @@ import com.flowforge.request.entity.ServiceRequest;
 import com.flowforge.request.repository.RequestActivityRepository;
 import com.flowforge.request.repository.RequestCommentRepository;
 import com.flowforge.request.repository.ServiceRequestRepository;
+import com.flowforge.security.AuthorizationService;
 import com.flowforge.security.CustomUserDetails;
 import com.flowforge.task.dto.TaskSummaryResponse;
+import com.flowforge.task.entity.WorkflowTask;
+import com.flowforge.task.repository.WorkflowTaskRepository;
 import com.flowforge.task.service.TaskService;
 import com.flowforge.user.User;
 import com.flowforge.user.UserRepository;
@@ -94,6 +97,8 @@ public class RequestService {
     private final WorkflowJsonMapper workflowJsonMapper;
     private final com.flowforge.workflowengine.execution.FormDataValidator formDataValidator;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuthorizationService authorizationService;
+    private final WorkflowTaskRepository taskRepository;
 
     @Transactional
     public RequestDetailResponse createRequest(CustomUserDetails principal, CreateRequestDto dto) {
@@ -501,35 +506,21 @@ public class RequestService {
         ServiceRequest req = requestRepository.findByIdAndOrganizationIdWithDetails(requestId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Request not found"));
 
-        boolean isAdmin = principal.getRoleNames().contains("ADMIN");
-        boolean isManager = principal.getRoleNames().contains("MANAGER");
-        boolean isOwner = req.getRequester().getId().equals(principal.getId());
+        boolean isOwner = authorizationService.isRequestOwner(principal, req);
 
         if (writeAccess) {
-            if (!isOwner && !isAdmin) {
+            if (!isOwner && !authorizationService.isAdmin(principal)) {
                 throw new AccessDeniedException("Only the requester or an administrator can modify this request");
             }
             return req;
         }
 
-        if (isOwner || isAdmin || isManager) {
+        if (authorizationService.isPrivileged(principal) || isOwner) {
             return req;
         }
-        // Approvers can inspect requests only when at least one task is assigned to or eligible for them
-        boolean hasAccessibleTask = taskService.listTasksForRequest(req.getId(), orgId).stream()
-            .anyMatch(t -> {
-                if (t.assignedUserId() != null) {
-                    return t.assignedUserId().equals(principal.getId());
-                }
-                if (t.assignedRoleName() != null) {
-                    boolean hasRole = principal.getRoleNames().contains(t.assignedRoleName());
-                    boolean deptOk = t.assignedDepartmentId() == null
-                        || t.assignedDepartmentId().equals(principal.getDepartmentId());
-                    return hasRole && deptOk;
-                }
-                return false;
-            });
-        if (hasAccessibleTask) {
+        // Approvers may view only when they have a real assignment/eligibility on a task for this request.
+        List<WorkflowTask> requestTasks = taskRepository.findByRequestIdAndOrganizationIdOrderByCreatedAtAsc(req.getId(), orgId);
+        if (authorizationService.canViewRequest(principal, req, requestTasks)) {
             return req;
         }
         throw new AccessDeniedException("You do not have permission to view this request");
