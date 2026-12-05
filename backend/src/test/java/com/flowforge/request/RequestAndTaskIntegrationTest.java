@@ -305,7 +305,7 @@ class RequestAndTaskIntegrationTest {
                 .header("Authorization", "Bearer " + acmeManagerToken)
                 .contentType(jsonMediaType())
                 .content(toJson(new AssignTaskRequest("ASSIGN", betaAdmin.getId(), null))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Valid reassign to active org approver
         mockMvc.perform(patch("/api/v1/tasks/" + taskId + "/assign")

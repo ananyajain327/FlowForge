@@ -416,7 +416,7 @@ public class TaskService {
                     throw new BadRequestException("assigneeUserId is required for ASSIGN action");
                 }
                 User target = userRepository.findByIdAndOrganizationId(request.assigneeUserId(), orgId)
-                    .orElseThrow(() -> new BadRequestException("Target user does not belong to this organization"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Target user not found in your organization"));
                 if (!target.isActive()) {
                     throw new BadRequestException("Cannot assign task to an inactive user");
                 }

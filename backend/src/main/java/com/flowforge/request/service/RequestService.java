@@ -538,7 +538,7 @@ public class RequestService {
     private Department resolveDepartment(UUID requestedDeptId, User requester, UUID orgId) {
         if (requestedDeptId != null) {
             return departmentRepository.findByIdAndOrganizationId(requestedDeptId, orgId)
-                .orElseThrow(() -> new BadRequestException("Department not found in your organization"));
+                .orElseThrow(() -> new ResourceNotFoundException("Department not found in your organization"));
         }
         return requester.getDepartment();
     }

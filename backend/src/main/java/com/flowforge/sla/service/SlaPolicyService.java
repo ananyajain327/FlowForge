@@ -137,16 +137,14 @@ public class SlaPolicyService {
         Workflow workflow = null;
         if (req.workflowId() != null) {
             workflow = workflowRepository.findByIdAndOrganizationIdWithDetails(req.workflowId(), orgId)
-                .orElseThrow(() -> new BadRequestException("Workflow not found in your organization"));
+                .orElseThrow(() -> new ResourceNotFoundException("Workflow not found in your organization"));
         }
 
         WorkflowStep step = null;
         if (req.workflowStepId() != null) {
             step = stepRepository.findById(NullSafe.uuid(req.workflowStepId()))
-                .orElseThrow(() -> new BadRequestException("Workflow step not found"));
-            if (!step.getWorkflowVersion().getWorkflow().getOrganization().getId().equals(orgId)) {
-                throw new BadRequestException("Workflow step does not belong to your organization");
-            }
+                .filter(s -> s.getWorkflowVersion().getWorkflow().getOrganization().getId().equals(orgId))
+                .orElseThrow(() -> new ResourceNotFoundException("Workflow step not found in your organization"));
             if (workflow == null) {
                 workflow = step.getWorkflowVersion().getWorkflow();
             }
@@ -179,7 +177,7 @@ public class SlaPolicyService {
             User targetUser = null;
             if (dto.targetUserId() != null) {
                 targetUser = userRepository.findByIdAndOrganizationId(dto.targetUserId(), orgId)
-                    .orElseThrow(() -> new BadRequestException("Escalation target user not found in organization"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Escalation target user not found in organization"));
                 if (!targetUser.isActive()) {
                     throw new BadRequestException("Escalation target user is inactive");
                 }

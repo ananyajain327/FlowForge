@@ -332,7 +332,7 @@ public class ApprovalService {
             throw new BadRequestException("Cannot delegate a task to yourself");
         }
         User target = userRepository.findByIdAndOrganizationId(req.targetUserId(), orgId)
-            .orElseThrow(() -> new BadRequestException("Target delegate user does not belong to this organization"));
+            .orElseThrow(() -> new ResourceNotFoundException("Target user not found in your organization"));
         if (!target.isActive()) {
             throw new BadRequestException("Cannot delegate task to an inactive user");
         }

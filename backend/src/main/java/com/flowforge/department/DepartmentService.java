@@ -283,7 +283,7 @@ public class DepartmentService {
             return null;
         }
         User manager = userRepository.findByIdAndOrganizationIdWithDetails(managerUserId, organizationId)
-            .orElseThrow(() -> new BadRequestException("Selected department manager was not found in your organization"));
+            .orElseThrow(() -> new ResourceNotFoundException("Selected department manager was not found in your organization"));
         if (!manager.isActive()) {
             throw new BadRequestException("Inactive users cannot be assigned as department manager");
         }

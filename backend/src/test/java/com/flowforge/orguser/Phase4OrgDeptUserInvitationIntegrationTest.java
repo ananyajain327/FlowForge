@@ -218,7 +218,7 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                     "code", "FIN",
                     "managerUserId", externalUserB.getId().toString()
                 ))))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isNotFound());
 
         // Same department name allowed in a different organization
         String orgBToken = login("duser.b@example.com");
