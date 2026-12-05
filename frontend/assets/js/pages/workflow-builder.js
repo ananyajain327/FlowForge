@@ -223,7 +223,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="ff-badge ff-badge-neutral me-1">${escapeHtml(step.stepType)}</span>
               <span class="fw-bold small">${escapeHtml(step.name)}</span>
             </div>
-            <div class="d-flex gap-1" onclick="event.stopPropagation()">
+            <div class="d-flex gap-1 ff-step-actions">
               ${canMoveUp ? `<button type="button" class="btn btn-light btn-sm border py-0 px-1 ff-step-up" data-idx="${index}" title="Move up">↑</button>` : ""}
               ${canMoveDown ? `<button type="button" class="btn btn-light btn-sm border py-0 px-1 ff-step-down" data-idx="${index}" title="Move down">↓</button>` : ""}
               ${canDelete ? `<button type="button" class="btn btn-light btn-sm border text-danger py-0 px-1 ff-step-del" data-key="${escapeHtml(step.stepKey)}" title="Delete step">✕</button>` : ""}
@@ -246,13 +246,22 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     host.querySelectorAll(".ff-step-up").forEach((btn) => {
-      btn.addEventListener("click", () => moveStep(Number(btn.dataset.idx), -1));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        moveStep(Number(btn.dataset.idx), -1);
+      });
     });
     host.querySelectorAll(".ff-step-down").forEach((btn) => {
-      btn.addEventListener("click", () => moveStep(Number(btn.dataset.idx), 1));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        moveStep(Number(btn.dataset.idx), 1);
+      });
     });
     host.querySelectorAll(".ff-step-del").forEach((btn) => {
-      btn.addEventListener("click", () => deleteStep(btn.dataset.key));
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        deleteStep(btn.dataset.key);
+      });
     });
   }
 
@@ -865,7 +874,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="text-muted" style="font-size: 0.74rem;">${escapeHtml(f.fieldKey)}${f.required ? " • Required" : ""}</span>
               ${
                 isEditable
-                  ? `<div class="d-flex gap-1" onclick="event.stopPropagation()">
+                  ? `<div class="d-flex gap-1 ff-field-actions">
                       ${idx > 0 ? `<button type="button" class="btn btn-light btn-sm border py-0 px-1 ff-field-up" data-idx="${idx}">↑</button>` : ""}
                       ${idx < fields.length - 1 ? `<button type="button" class="btn btn-light btn-sm border py-0 px-1 ff-field-down" data-idx="${idx}">↓</button>` : ""}
                       <button type="button" class="btn btn-light btn-sm border text-danger py-0 px-1 ff-field-del" data-idx="${idx}">✕</button>
@@ -885,13 +894,22 @@ document.addEventListener("DOMContentLoaded", () => {
           });
         });
         listHost.querySelectorAll(".ff-field-up").forEach((btn) => {
-          btn.addEventListener("click", () => moveField(Number(btn.dataset.idx), -1));
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            moveField(Number(btn.dataset.idx), -1);
+          });
         });
         listHost.querySelectorAll(".ff-field-down").forEach((btn) => {
-          btn.addEventListener("click", () => moveField(Number(btn.dataset.idx), 1));
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            moveField(Number(btn.dataset.idx), 1);
+          });
         });
         listHost.querySelectorAll(".ff-field-del").forEach((btn) => {
-          btn.addEventListener("click", () => deleteField(Number(btn.dataset.idx)));
+          btn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteField(Number(btn.dataset.idx));
+          });
         });
       }
     }

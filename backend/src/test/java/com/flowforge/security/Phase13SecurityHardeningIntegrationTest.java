@@ -49,11 +49,13 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -68,6 +70,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class Phase13SecurityHardeningIntegrationTest {
 
     private static final String TEST_PASSWORD = "Password@1234";
+    private static final String API_CSP =
+        "default-src 'none'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'none'";
+    private static final String SWAGGER_CSP_SCRIPT = "script-src 'self' 'unsafe-inline'";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -114,16 +119,27 @@ class Phase13SecurityHardeningIntegrationTest {
 
     @Test
     void securityHeadersRevocationDisabledAccountAndBruteForceRateLimitingShouldWork() throws Exception {
-        // Security headers verified on authenticated API response
+        // Security headers verified on authenticated API response (explicit directives)
         mockMvc.perform(get("/api/v1/users/me")
                 .header("Authorization", "Bearer " + requesterAToken))
             .andExpect(status().isOk())
             .andExpect(header().string("X-Content-Type-Options", "nosniff"))
             .andExpect(header().string("X-Frame-Options", "DENY"))
             .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
-            .andExpect(header().exists("Permissions-Policy"))
-            .andExpect(header().exists("Content-Security-Policy"))
+            .andExpect(header().string("Permissions-Policy", "camera=(), microphone=(), geolocation=()"))
+            .andExpect(header().string("Content-Security-Policy", API_CSP))
+            .andExpect(header().doesNotExist("Strict-Transport-Security"))
             .andExpect(jsonPath("$.data.passwordHash").doesNotExist());
+
+        // CORS preflight for frontend dev origin remains allowed with configured headers/methods
+        mockMvc.perform(options("/api/v1/auth/login")
+                .header("Origin", "http://localhost:3000")
+                .header("Access-Control-Request-Method", "POST")
+                .header("Access-Control-Request-Headers", "Authorization,Content-Type,Accept"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"))
+            .andExpect(header().string("Access-Control-Allow-Methods", containsString("POST")))
+            .andExpect(header().string("Access-Control-Allow-Headers", containsString("Authorization")));
 
         // Invalid token rejected
         mockMvc.perform(get("/api/v1/users/me")
@@ -425,6 +441,23 @@ class Phase13SecurityHardeningIntegrationTest {
                     Map.of("reason", "Valid"), false, sharedIdemKey
                 ))))
             .andExpect(status().isCreated());
+    }
+
+    @Test
+    void swaggerDocsRemainAvailableWithScopedRelaxedCspWhenEnabled() throws Exception {
+        mockMvc.perform(get("/v3/api-docs").header("Authorization", "Bearer " + adminAToken))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+            .andExpect(header().string("X-Frame-Options", "DENY"))
+            .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+            .andExpect(header().string("Content-Security-Policy", containsString(SWAGGER_CSP_SCRIPT)))
+            .andExpect(header().string("Content-Security-Policy", containsString("style-src 'self' 'unsafe-inline'")))
+            .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+            .andExpect(header().string("Content-Security-Policy", not(containsString("default-src 'none'"))));
+
+        mockMvc.perform(get("/swagger-ui/index.html").header("Authorization", "Bearer " + adminAToken))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Security-Policy", containsString(SWAGGER_CSP_SCRIPT)));
     }
 
     private UUID createAndPublishWorkflow() throws Exception {
