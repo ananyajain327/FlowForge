@@ -9,6 +9,7 @@ import com.flowforge.invitation.dto.CreateInvitationRequest;
 import com.flowforge.invitation.dto.InvitationResponse;
 import com.flowforge.invitation.dto.InvitationValidationResponse;
 import com.flowforge.security.AuthRateLimiter;
+import com.flowforge.common.util.ClientIpResolver;
 import com.flowforge.security.CustomUserDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,6 +39,7 @@ public class InvitationController {
 
     private final InvitationService invitationService;
     private final AuthRateLimiter authRateLimiter;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -76,8 +78,11 @@ public class InvitationController {
     @GetMapping("/validate")
     @Operation(summary = "Validate an invitation token and preview target organization details (public)")
     public ResponseEntity<ApiResponse<InvitationValidationResponse>> validateInvitation(
-        @RequestParam String token
+        @RequestParam String token,
+        HttpServletRequest httpRequest
     ) {
+        // IP-only throttling; never use invitation token as a rate-limit key.
+        authRateLimiter.checkAndAcquireIpOnly("invitation-validate", clientIpResolver.resolve(httpRequest));
         return ResponseEntity.ok(
             ApiResponse.ok("Invitation validated", invitationService.validateInvitation(token))
         );
@@ -89,7 +94,8 @@ public class InvitationController {
         @Valid @RequestBody AcceptInvitationRequest request,
         HttpServletRequest httpRequest
     ) {
-        authRateLimiter.checkAndAcquire("accept-invite", httpRequest.getRemoteAddr(), request.token());
+        // IP-only throttling; never use invitation token as a rate-limit key or log it.
+        authRateLimiter.checkAndAcquireIpOnly("invitation-accept", clientIpResolver.resolve(httpRequest));
         AuthResponse response = invitationService.acceptInvitation(request);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok("Invitation accepted and account created", response));

@@ -6,6 +6,7 @@ import com.flowforge.auth.dto.RegisterRequest;
 import com.flowforge.common.constants.AppConstants;
 import com.flowforge.common.response.ApiResponse;
 import com.flowforge.security.AuthRateLimiter;
+import com.flowforge.common.util.ClientIpResolver;
 import com.flowforge.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ public class AuthController {
 
     private final AuthenticationService authenticationService;
     private final AuthRateLimiter authRateLimiter;
+    private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/bootstrap-admin")
     @Operation(summary = "Bootstrap the very first organization and ADMIN account (only succeeds when zero ADMINs exist)")
@@ -38,7 +40,8 @@ public class AuthController {
         @RequestHeader(value = "X-Bootstrap-Secret", required = false) String bootstrapSecret,
         HttpServletRequest httpRequest
     ) {
-        authRateLimiter.checkAndAcquire("bootstrap-admin", httpRequest.getRemoteAddr(), request.email());
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        authRateLimiter.checkAndAcquire("bootstrap-admin", clientIp, request.email());
         AuthResponse response = authenticationService.bootstrapFirstAdmin(request, bootstrapSecret);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok("Initial administrator and workspace bootstrapped successfully", response));
@@ -50,7 +53,8 @@ public class AuthController {
         @Valid @RequestBody RegisterRequest request,
         HttpServletRequest httpRequest
     ) {
-        authRateLimiter.checkAndAcquire("register", httpRequest.getRemoteAddr(), request.email());
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        authRateLimiter.checkAndAcquire("register", clientIp, request.email());
         AuthResponse response = authenticationService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.ok("Account registered successfully", response));
@@ -62,7 +66,8 @@ public class AuthController {
         @Valid @RequestBody LoginRequest request,
         HttpServletRequest httpRequest
     ) {
-        authRateLimiter.checkAndAcquire("login", httpRequest.getRemoteAddr(), request.email());
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        authRateLimiter.checkAndAcquire("login", clientIp, request.email());
         AuthResponse response = authenticationService.login(request);
         return ResponseEntity.ok(ApiResponse.ok("Login successful", response));
     }

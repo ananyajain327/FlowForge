@@ -8,6 +8,7 @@ import com.flowforge.audit.entity.AuditLog;
 import com.flowforge.audit.repository.AuditLogRepository;
 import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.ResourceNotFoundException;
+import com.flowforge.common.util.ClientIpResolver;
 import com.flowforge.common.util.NullSafe;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +51,7 @@ public class AuditService {
     );
 
     private final AuditLogRepository auditLogRepository;
+    private final ClientIpResolver clientIpResolver;
     private final ConcurrentHashMap<UUID, Object> orgChainLocks = new ConcurrentHashMap<>();
 
     @Transactional
@@ -370,11 +372,7 @@ public class AuditService {
     }
 
     private String resolveClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return clientIpResolver.resolve(request);
     }
 
     private String nonNull(Object value) {

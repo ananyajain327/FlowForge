@@ -59,12 +59,17 @@ public class GlobalExceptionHandler {
         }
         String code = status == HttpStatus.TOO_MANY_REQUESTS ? "AI_RATE_LIMITED"
             : (status == HttpStatus.SERVICE_UNAVAILABLE ? "AI_UNAVAILABLE" : "AI_PROVIDER_ERROR");
-        return ResponseEntity.status(status).body(ApiResponse.error(ex.getMessage(), code));
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+        if (status == HttpStatus.TOO_MANY_REQUESTS && ex.getRetryAfterSeconds() > 0) {
+            builder.header("Retry-After", String.valueOf(ex.getRetryAfterSeconds()));
+        }
+        return builder.body(ApiResponse.error(ex.getMessage(), code));
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleRateLimitExceeded(RateLimitExceededException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+            .header("Retry-After", String.valueOf(Math.max(1L, ex.getRetryAfterSeconds())))
             .body(ApiResponse.error(ex.getMessage(), "RATE_LIMIT_EXCEEDED"));
     }
 

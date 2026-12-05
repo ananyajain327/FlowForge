@@ -162,7 +162,7 @@ class Phase13SecurityHardeningIntegrationTest {
                 .header("Authorization", "Bearer " + approverAToken))
             .andExpect(status().isUnauthorized());
 
-        // Auth brute-force rate limiting
+        // Auth brute-force rate limiting (IP bucket + identifier bucket; deterministic test limit)
         int originalLimit = authRateLimiter.getMaxAttemptsPerMinute();
         try {
             authRateLimiter.clearAll();
@@ -179,7 +179,9 @@ class Phase13SecurityHardeningIntegrationTest {
                     .contentType(jsonType())
                     .content(json(Map.of("email", adminA.getEmail(), "password", "WrongPass@123"))))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.errorCode").value("RATE_LIMIT_EXCEEDED"));
+                .andExpect(header().exists("Retry-After"))
+                .andExpect(jsonPath("$.errorCode").value("RATE_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.success").value(false));
         } finally {
             authRateLimiter.setMaxAttemptsPerMinute(originalLimit);
             authRateLimiter.clearAll();
