@@ -30,7 +30,44 @@ git config --global user.email "your-email@example.com"
 
 ---
 
-## 3. Environment Variables (`.env`)
+## 3. Persistent Local H2 Profile (Recommended for Normal Local Use)
+
+Use the `local` profile for normal local application execution. It uses a
+file-based H2 database that survives backend restarts. Do **not** run the
+`test` profile for application data: `test` uses in-memory H2 and is reset on
+every backend restart.
+
+From the repository root:
+
+```powershell
+.\scripts\start-local.ps1
+```
+
+The script:
+
+- activates the `local` Spring profile and binds the backend to `127.0.0.1`
+- creates `%LOCALAPPDATA%\FlowForge\data\flowforge_local.mv.db`
+- creates stable local JWT/bootstrap secrets under `%LOCALAPPDATA%\FlowForge\secrets`
+- keeps Flyway enabled and Hibernate in `validate` mode
+- leaves the H2 console disabled
+
+If you prefer to start Maven manually, set the required environment variables
+first, then run:
+
+```powershell
+$env:FLOWFORGE_LOCAL_DATA_DIR = "$env:LOCALAPPDATA\FlowForge\data"
+$env:JWT_SECRET = "<at-least-32-character-local-secret>"
+$env:BOOTSTRAP_SECRET = "<local-bootstrap-secret>"
+cd backend
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+The local profile does not connect to MySQL. Automated tests remain isolated in
+the `test` profile and continue using in-memory H2.
+
+---
+
+## 4. Environment Variables (`.env`)
 
 Before running the Spring Boot backend (Phase 2+):
 
@@ -40,7 +77,7 @@ Before running the Spring Boot backend (Phase 2+):
 
 ---
 
-## 4. MySQL Database Initialization (Phase 2)
+## 5. MySQL Database Initialization (Phase 2)
 
 Once ready for Phase 2, create the empty schema in MySQL 8 (Flyway will create all tables automatically):
 
@@ -50,6 +87,6 @@ CREATE DATABASE flowforge CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 ---
 
-## 5. Note on OneDrive Folders
+## 6. Note on OneDrive Folders
 
 If your project resides inside `OneDrive\Desktop`, OneDrive background sync can occasionally lock Maven `target/` or `.git` files during builds. `.gitignore` excludes `target/` from Git, and pausing OneDrive sync temporarily during heavy Maven builds helps avoid Windows file-locking errors.

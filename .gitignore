@@ -23,6 +23,11 @@ logs/
 uploads/
 backend/uploads/
 
+# Local persistent H2 database (kept under %LOCALAPPDATA% by default)
+data/
+*.mv.db
+*.trace.db
+
 # IDEs & Editors
 .idea/
 *.iml
