@@ -31,6 +31,79 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("ff-req-scope-org")?.classList.remove("d-none");
   }
 
+  const savedViewsKey = `flowforge_saved_views_${user?.id || "anon"}`;
+
+  function loadSavedViews() {
+    try {
+      return JSON.parse(localStorage.getItem(savedViewsKey) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function persistSavedViews(views) {
+    localStorage.setItem(savedViewsKey, JSON.stringify(views));
+  }
+
+  function renderSavedViews() {
+    const bar = document.getElementById("ff-saved-views-bar");
+    const listEl = document.getElementById("ff-saved-views-list");
+    if (!bar || !listEl) return;
+    const views = loadSavedViews();
+    if (views.length === 0) {
+      bar.classList.add("d-none");
+      listEl.innerHTML = "";
+      return;
+    }
+    bar.classList.remove("d-none");
+    listEl.innerHTML = `<span class="small text-muted fw-semibold me-1">Saved Views:</span>` + views.map((v, idx) => `
+      <span class="badge bg-white text-dark border d-inline-flex align-items-center gap-1 px-2 py-1">
+        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-dark ff-apply-view" data-view-idx="${idx}">${escapeHtml(v.name)}</button>
+        <button type="button" class="btn-close ff-delete-view" style="font-size: 0.55rem;" aria-label="Delete view" data-view-idx="${idx}"></button>
+      </span>
+    `).join("");
+
+    listEl.querySelectorAll(".ff-apply-view").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const v = views[Number(btn.dataset.viewIdx)];
+        if (!v) return;
+        state.status = v.status || "";
+        state.search = v.search || "";
+        state.scope = v.scope || "mine";
+        state.page = 0;
+        const statusEl = document.getElementById("ff-req-status");
+        const searchEl = document.getElementById("ff-req-search");
+        const scopeEl = document.getElementById("ff-req-scope");
+        if (statusEl) statusEl.value = state.status;
+        if (searchEl) searchEl.value = state.search;
+        if (scopeEl) scopeEl.value = state.scope;
+        loadRequests();
+      });
+    });
+
+    listEl.querySelectorAll(".ff-delete-view").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const updated = views.filter((_, i) => i !== Number(btn.dataset.viewIdx));
+        persistSavedViews(updated);
+        renderSavedViews();
+      });
+    });
+  }
+
+  document.getElementById("ff-save-view-btn")?.addEventListener("click", () => {
+    const labelParts = [state.scope === "org" ? "Org" : "Mine", state.status || "All", state.search ? `"${state.search}"` : ""].filter(Boolean);
+    const defaultName = labelParts.join(" • ");
+    const name = window.prompt("Name this filter view:", defaultName);
+    if (!name || !name.trim()) return;
+    const views = loadSavedViews();
+    views.unshift({ name: name.trim().slice(0, 40), status: state.status, search: state.search, scope: state.scope });
+    persistSavedViews(views.slice(0, 8));
+    renderSavedViews();
+    window.FlowUI.toast("Filter view saved.", "success");
+  });
+
+  renderSavedViews();
+
   function showAlert(message) {
     const el = document.getElementById("ff-req-alert");
     if (!el) return;

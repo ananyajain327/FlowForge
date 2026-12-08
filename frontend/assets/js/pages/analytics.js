@@ -153,7 +153,8 @@
         slaTrendsRes,
         escRes,
         deptPerfRes,
-        workloadRes
+        workloadRes,
+        recRes
       ] = await Promise.all([
         window.FlowApi.getAnalyticsOverview(params),
         window.FlowApi.getAnalyticsInsights(params),
@@ -169,11 +170,13 @@
         window.FlowApi.getAnalyticsSlaTrends(params),
         window.FlowApi.getAnalyticsEscalations(params),
         isMgrOrAdmin ? window.FlowApi.getAnalyticsDepartmentPerformance(params).catch(() => null) : Promise.resolve(null),
-        isMgrOrAdmin ? window.FlowApi.getAnalyticsWorkloadDistribution(params).catch(() => null) : Promise.resolve(null)
+        isMgrOrAdmin ? window.FlowApi.getAnalyticsWorkloadDistribution(params).catch(() => null) : Promise.resolve(null),
+        window.FlowApi.getAnalyticsRecommendations ? window.FlowApi.getAnalyticsRecommendations(params).catch(() => null) : Promise.resolve(null)
       ]);
 
       renderKpis(overviewRes?.data?.kpis || []);
       renderInsights(insightsRes?.data || []);
+      renderRecommendations(recRes?.data || []);
       renderRequestCharts(reqTrendsRes?.data || [], reqStatusRes?.data || [], funnelRes?.data);
       renderApprovalSection(appOverviewRes?.data, appTrendsRes?.data || [], stageRes?.data || [], bottleneckRes?.data || []);
       renderWorkflowAndDeptSection(wfPerfRes?.data || [], deptPerfRes?.data || null, isMgrOrAdmin);
@@ -206,6 +209,32 @@
         </div>
       `;
     }).join("");
+  }
+
+  function renderRecommendations(recommendations) {
+    const listEl = document.getElementById("an-recommendations-list");
+    if (!listEl) return;
+    const { escapeHtml } = window.FlowUI;
+    if (!recommendations || recommendations.length === 0) {
+      listEl.innerHTML = `<div class="small text-muted">No optimization recommendations available yet.</div>`;
+      return;
+    }
+    const badgeClass = (sev) => {
+      if (sev === "HIGH") return "bg-danger-subtle text-danger";
+      if (sev === "MEDIUM") return "bg-warning-subtle text-warning";
+      if (sev === "LOW") return "bg-info-subtle text-info";
+      return "bg-secondary-subtle text-secondary";
+    };
+    listEl.innerHTML = recommendations.map((rec) => `
+      <div class="p-3 mb-2 border rounded bg-light">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <div class="fw-semibold">${escapeHtml(rec.title)}</div>
+          <span class="badge ${badgeClass(rec.severity)}">${escapeHtml(rec.severity || "INFO")}</span>
+        </div>
+        <div class="small text-secondary mb-1">${escapeHtml(rec.explanation)}</div>
+        <div class="small"><strong>Suggested Action:</strong> ${escapeHtml(rec.suggestedAction)}</div>
+      </div>
+    `).join("");
   }
 
   function renderInsights(insights) {

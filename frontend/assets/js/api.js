@@ -810,6 +810,10 @@ window.FlowApi = (() => {
     return request(`/analytics/insights${buildQueryString(params)}`, { method: "GET" });
   }
 
+  function getAnalyticsRecommendations(params = {}) {
+    return request(`/analytics/recommendations${buildQueryString(params)}`, { method: "GET" });
+  }
+
   async function downloadAnalyticsCsv(reportType, params = {}) {
     const baseUrl = window.FlowConfig?.apiBaseUrl || "http://localhost:8080/api/v1";
     const token = window.FlowAuth?.getToken ? window.FlowAuth.getToken() : null;
@@ -1047,6 +1051,7 @@ window.FlowApi = (() => {
     getAnalyticsEscalations,
     getAnalyticsWorkloadDistribution,
     getAnalyticsInsights,
+    getAnalyticsRecommendations,
     downloadAnalyticsCsv,
     getAiStatus,
     aiGenerateWorkflow,

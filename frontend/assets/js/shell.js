@@ -476,6 +476,69 @@ window.FlowShell = (() => {
         }
       });
     }
+
+    bindKeyboardShortcuts(searchInput);
+  }
+
+  let pendingGoShortcut = false;
+  let pendingGoTimer = null;
+
+  function bindKeyboardShortcuts(searchInput) {
+    if (document.body.dataset.ffShortcutsBound === "true") return;
+    document.body.dataset.ffShortcutsBound = "true";
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target?.tagName || "").toLowerCase();
+      const isTyping = tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable;
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === "/") {
+        if (searchInput) {
+          e.preventDefault();
+          searchInput.focus();
+          searchInput.select();
+        }
+        return;
+      }
+
+      if (e.key === "?") {
+        e.preventDefault();
+        window.FlowUI?.openModal?.({
+          title: "Keyboard Shortcuts",
+          bodyHtml: `
+            <div class="small">
+              <div class="d-flex justify-content-between py-1 border-bottom"><span>Focus Search</span><kbd>/</kbd></div>
+              <div class="d-flex justify-content-between py-1 border-bottom"><span>Show Shortcuts</span><kbd>?</kbd></div>
+              <div class="d-flex justify-content-between py-1 border-bottom"><span>Go to Dashboard</span><span><kbd>g</kbd> then <kbd>d</kbd></span></div>
+              <div class="d-flex justify-content-between py-1 border-bottom"><span>Go to My Tasks</span><span><kbd>g</kbd> then <kbd>t</kbd></span></div>
+              <div class="d-flex justify-content-between py-1 border-bottom"><span>Go to My Requests</span><span><kbd>g</kbd> then <kbd>r</kbd></span></div>
+              <div class="d-flex justify-content-between py-1"><span>Go to Workflows</span><span><kbd>g</kbd> then <kbd>w</kbd></span></div>
+            </div>
+          `,
+          confirmLabel: "Close",
+          onConfirm: (modal) => modal.hide()
+        });
+        return;
+      }
+
+      if (e.key.toLowerCase() === "g" && !pendingGoShortcut) {
+        pendingGoShortcut = true;
+        clearTimeout(pendingGoTimer);
+        pendingGoTimer = setTimeout(() => { pendingGoShortcut = false; }, 1200);
+        return;
+      }
+
+      if (pendingGoShortcut) {
+        pendingGoShortcut = false;
+        clearTimeout(pendingGoTimer);
+        const key = e.key.toLowerCase();
+        const routes = { d: "dashboard.html", t: "tasks.html", r: "my-requests.html", w: "workflows.html" };
+        if (routes[key]) {
+          e.preventDefault();
+          window.location.href = routes[key];
+        }
+      }
+    });
   }
 
   function resolveActionHref(actionUrl) {

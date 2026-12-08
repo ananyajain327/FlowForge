@@ -17,10 +17,12 @@ import com.flowforge.analytics.dto.StatusDistributionItemDto;
 import com.flowforge.analytics.dto.TimeSeriesPointDto;
 import com.flowforge.analytics.dto.UserWorkloadDto;
 import com.flowforge.analytics.dto.WorkflowPerformanceDto;
+import com.flowforge.analytics.dto.WorkflowRecommendationDto;
 import com.flowforge.analytics.dto.WorkloadDistributionResponse;
 import com.flowforge.analytics.service.AnalyticsExportService;
 import com.flowforge.analytics.service.AnalyticsInsightService;
 import com.flowforge.analytics.service.AnalyticsService;
+import com.flowforge.analytics.service.WorkflowRecommendationService;
 import com.flowforge.common.constants.AppConstants;
 import com.flowforge.common.response.ApiResponse;
 import com.flowforge.request.RequestStatus;
@@ -56,6 +58,7 @@ public class AnalyticsController {
     private final AnalyticsService analyticsService;
     private final AnalyticsInsightService insightService;
     private final AnalyticsExportService exportService;
+    private final WorkflowRecommendationService recommendationService;
 
     @GetMapping("/overview")
     public ResponseEntity<ApiResponse<ExecutiveOverviewResponse>> getOverview(
@@ -412,6 +415,23 @@ public class AnalyticsController {
         return ResponseEntity.ok(ApiResponse.ok(
             "Actionable analytics insights retrieved",
             insightService.generateInsights(principal, filter)
+        ));
+    }
+
+    @GetMapping("/recommendations")
+    public ResponseEntity<ApiResponse<List<WorkflowRecommendationDto>>> getRecommendations(
+        @AuthenticationPrincipal CustomUserDetails principal,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startDate,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate,
+        @RequestParam(required = false) UUID departmentId,
+        @RequestParam(required = false) UUID workflowId
+    ) {
+        AnalyticsFilter filter = AnalyticsFilter.normalize(
+            startDate, endDate, departmentId, workflowId, null, null, null, null, null, "DAY", null
+        );
+        return ResponseEntity.ok(ApiResponse.ok(
+            "Smart workflow recommendations retrieved",
+            recommendationService.generateRecommendations(principal, filter)
         ));
     }
 
