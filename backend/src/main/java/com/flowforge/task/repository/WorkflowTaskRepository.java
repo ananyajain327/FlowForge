@@ -35,6 +35,15 @@ public interface WorkflowTaskRepository extends JpaRepository<WorkflowTask, UUID
         @Param("orgId") UUID orgId
     );
 
+    @Query("""
+        SELECT t.workflowInstance.id FROM WorkflowTask t
+        WHERE t.id = :id AND t.organizationId = :orgId
+        """)
+    Optional<UUID> findWorkflowInstanceIdByIdAndOrganizationId(
+        @Param("id") UUID id,
+        @Param("orgId") UUID orgId
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM WorkflowTask t WHERE t.id = :id AND t.organizationId = :orgId")
     Optional<WorkflowTask> findByIdAndOrganizationIdForUpdate(

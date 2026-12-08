@@ -2,9 +2,11 @@ package com.flowforge.workflowengine.repository;
 
 import com.flowforge.workflowengine.InstanceStatus;
 import com.flowforge.workflowengine.entity.WorkflowInstance;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,6 +24,16 @@ public interface WorkflowInstanceRepository extends JpaRepository<WorkflowInstan
         WHERE i.id = :id AND i.organizationId = :orgId
         """)
     Optional<WorkflowInstance> findByIdAndOrganizationId(
+        @Param("id") UUID id,
+        @Param("orgId") UUID orgId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT i FROM WorkflowInstance i
+        WHERE i.id = :id AND i.organizationId = :orgId
+        """)
+    Optional<WorkflowInstance> findByIdAndOrganizationIdForUpdate(
         @Param("id") UUID id,
         @Param("orgId") UUID orgId
     );

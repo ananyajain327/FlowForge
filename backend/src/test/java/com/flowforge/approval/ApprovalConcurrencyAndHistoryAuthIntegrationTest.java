@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowforge.approval.dto.ApproveTaskRequest;
 import com.flowforge.approval.dto.RejectTaskRequest;
+import com.flowforge.approval.entity.ApprovalRecord;
+import com.flowforge.approval.repository.ApprovalRecordRepository;
 import com.flowforge.approval.service.ApprovalService;
 import com.flowforge.department.Department;
 import com.flowforge.department.DepartmentRepository;
@@ -77,6 +79,7 @@ class ApprovalConcurrencyAndHistoryAuthIntegrationTest {
     @Autowired private RoleRepository roleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private ApprovalService approvalService;
+    @Autowired private ApprovalRecordRepository approvalRecordRepository;
 
     private Organization acmeOrg;
     private Organization betaOrg;
@@ -179,6 +182,49 @@ class ApprovalConcurrencyAndHistoryAuthIntegrationTest {
     }
 
     @Test
+    void f12_3_approvedDecisionIsPersistedWithTerminalFlag() throws Exception {
+        UUID wfId = createSingleStepWorkflow(adminToken, "F12.3 Terminal " + UUID.randomUUID());
+        MvcResult created = submitRequest(requesterToken, wfId, "Terminal flag");
+        UUID taskId = extractFirstTaskId(created);
+
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/approve")
+                .header("Authorization", "Bearer " + approver1Token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(toJson(new ApproveTaskRequest("terminal", false))))
+            .andExpect(status().isOk());
+
+        List<ApprovalRecord> records = approvalRecordRepository
+            .findByTaskIdAndOrgOrderByDecidedAtAsc(taskId, acmeOrg.getId());
+        assertThat(records).hasSize(1);
+        assertThat(records.get(0).getDecision()).isEqualTo(ApprovalDecision.APPROVED);
+        assertThat(records.get(0).getTerminalFlag()).isTrue();
+    }
+
+    @Test
+    void f12_3_concurrentAllApproversDecisionsAreBothCounted() throws Exception {
+        UUID wfId = createPolicyWorkflow(adminToken, "F12.3 Concurrent ALL " + UUID.randomUUID(),
+            ApprovalPolicy.ALL_APPROVERS);
+        MvcResult created = submitRequest(requesterToken, wfId, "Concurrent all");
+        UUID requestId = extractId(created);
+        UUID approver1TaskId = taskIdFor(created, approver1);
+        UUID approver2TaskId = taskIdFor(created, approver2);
+        assertThat(approver1TaskId).isNotEqualTo(approver2TaskId);
+
+        runConcurrentlyExpectSuccess(
+            () -> approvalService.approveTask(principalFor(approver1), approver1TaskId,
+                new ApproveTaskRequest("ok-1", false)),
+            () -> approvalService.approveTask(principalFor(approver2), approver2TaskId,
+                new ApproveTaskRequest("ok-2", false))
+        );
+
+        JsonNode history = getJson(adminToken, "/api/v1/requests/" + requestId + "/approval-history");
+        assertThat(countTerminalDecisions(history)).isEqualTo(2);
+
+        JsonNode detail = getJson(adminToken, "/api/v1/requests/" + requestId);
+        assertThat(detail.path("data").path("status").asText()).isIn("COMPLETED", "APPROVED");
+    }
+
+    @Test
     void f05_legitimatePoliciesStillWork_anyOne_allApprovers_sequential() throws Exception {
         // ANY_ONE (single-step workflow already proves this)
         UUID anyOneWf = createSingleStepWorkflow(adminToken, "ANYONE " + UUID.randomUUID());
@@ -278,6 +324,15 @@ class ApprovalConcurrencyAndHistoryAuthIntegrationTest {
     // ---- helpers ----
 
     private void runConcurrently(Runnable a, Runnable b) throws Exception {
+        // at least one should fail with conflict; not both succeed
+        assertThat(runConcurrentlyAndCountFailures(a, b)).isGreaterThanOrEqualTo(1);
+    }
+
+    private void runConcurrentlyExpectSuccess(Runnable a, Runnable b) throws Exception {
+        assertThat(runConcurrentlyAndCountFailures(a, b)).isZero();
+    }
+
+    private int runConcurrentlyAndCountFailures(Runnable a, Runnable b) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(2);
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
@@ -289,8 +344,7 @@ class ApprovalConcurrencyAndHistoryAuthIntegrationTest {
         f1.get(10, TimeUnit.SECONDS);
         f2.get(10, TimeUnit.SECONDS);
         pool.shutdownNow();
-        // at least one should fail with conflict; not both succeed
-        assertThat(failures.get()).isGreaterThanOrEqualTo(1);
+        return failures.get();
     }
 
     private void await(CountDownLatch latch) {
@@ -423,6 +477,16 @@ class ApprovalConcurrencyAndHistoryAuthIntegrationTest {
     private UUID extractFirstTaskId(MvcResult result) throws Exception {
         JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
         return UUID.fromString(root.path("data").path("tasks").get(0).path("id").asText());
+    }
+
+    private UUID taskIdFor(MvcResult result, User assignee) throws Exception {
+        JsonNode root = objectMapper.readTree(result.getResponse().getContentAsString());
+        for (JsonNode task : root.path("data").path("tasks")) {
+            if (assignee.getId().toString().equals(task.path("assignedUserId").asText())) {
+                return UUID.fromString(task.path("id").asText());
+            }
+        }
+        throw new IllegalStateException("No task assigned to user " + assignee.getEmail());
     }
 
     private String toJson(Object value) throws Exception {

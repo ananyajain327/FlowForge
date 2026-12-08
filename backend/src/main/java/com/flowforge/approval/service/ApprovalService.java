@@ -56,11 +56,13 @@ import com.flowforge.workflowengine.InstanceStatus;
 import com.flowforge.workflowengine.entity.WorkflowInstance;
 import com.flowforge.workflowengine.entity.WorkflowInstanceData;
 import com.flowforge.workflowengine.repository.WorkflowInstanceDataRepository;
+import com.flowforge.workflowengine.repository.WorkflowInstanceRepository;
 import com.flowforge.workflowengine.service.WorkflowExecutionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -81,6 +83,7 @@ public class ApprovalService {
     );
 
     private final WorkflowTaskRepository taskRepository;
+    private final WorkflowInstanceRepository instanceRepository;
     private final TaskAssignmentRepository taskAssignmentRepository;
     private final TaskActivityRepository taskActivityRepository;
     private final ServiceRequestRepository requestRepository;
@@ -97,7 +100,7 @@ public class ApprovalService {
     private final WorkflowJsonMapper workflowJsonMapper;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthorizationService authorizationService;
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskApprovalDetailsResponse approveTask(
         CustomUserDetails principal,
         UUID taskId,
@@ -125,7 +128,7 @@ public class ApprovalService {
             req != null && req.internalOnly(),
             now
         );
-        approvalRecordRepository.save(Objects.requireNonNull(record));
+        saveTerminalDecision(record);
 
         publishApprovalAudit(task, actor, principal, "APPROVED", req != null ? req.comments() : null);
         if (task.getRequest() != null && task.getRequest().getRequester() != null) {
@@ -185,7 +188,7 @@ public class ApprovalService {
         return getTaskApprovalDetails(principal, taskId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskApprovalDetailsResponse rejectTask(
         CustomUserDetails principal,
         UUID taskId,
@@ -248,7 +251,7 @@ public class ApprovalService {
         return getTaskApprovalDetails(principal, taskId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskApprovalDetailsResponse sendBackTask(
         CustomUserDetails principal,
         UUID taskId,
@@ -314,7 +317,7 @@ public class ApprovalService {
         return getTaskApprovalDetails(principal, taskId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskApprovalDetailsResponse delegateTask(
         CustomUserDetails principal,
         UUID taskId,
@@ -362,12 +365,12 @@ public class ApprovalService {
         del.setToUser(target);
         del.setReason(req.reason());
         del.setDelegatedAt(now);
-        delegationRepository.save(del);
+        del = delegationRepository.save(del);
 
         ApprovalRecord rec = buildRecord(task, actor, ApprovalDecision.DELEGATED, null, req.reason(), false, now);
         rec.setDelegatedFrom(actor);
         rec.setDelegatedTo(target);
-        approvalRecordRepository.save(rec);
+        ApprovalRecord delegationRecord = approvalRecordRepository.save(rec);
 
         TaskAssignment assignment = new TaskAssignment();
         assignment.setTask(task);
@@ -404,7 +407,7 @@ public class ApprovalService {
         return getTaskApprovalDetails(principal, taskId);
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public TaskApprovalDetailsResponse requestInformation(
         CustomUserDetails principal,
         UUID taskId,
@@ -414,7 +417,7 @@ public class ApprovalService {
         User actor = loadActor(principal);
         Instant now = Instant.now();
 
-        approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
+        ApprovalRecord infoRequestRecord = approvalRecordRepository.save(Objects.requireNonNull(buildRecord(
             task, actor, ApprovalDecision.INFORMATION_REQUESTED, req.comments(), req.reason(), false, now)));
 
         WorkflowInstance instance = task.getWorkflowInstance();
@@ -677,7 +680,13 @@ public class ApprovalService {
 
     private WorkflowTask loadActionableApprovalTask(CustomUserDetails principal, UUID taskId) {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
-        // Acquire pessimistic write lock to serialize concurrent approval decisions on the same task
+        UUID instanceId = taskRepository.findWorkflowInstanceIdByIdAndOrganizationId(taskId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
+        // Serialize all decisions for this workflow instance before locking the task. Sibling
+        // approval tasks share one ApprovalPolicyExecution, and reject/send-back cancel those
+        // siblings; a consistent instance -> task lock order avoids lost counters and deadlocks.
+        instanceRepository.findByIdAndOrganizationIdForUpdate(instanceId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Workflow instance not found"));
         taskRepository.findByIdAndOrganizationIdForUpdate(taskId, orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found"));
         WorkflowTask task = taskRepository.findByIdAndOrganizationIdWithDetails(taskId, orgId)
