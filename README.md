@@ -217,8 +217,18 @@ docker compose up -d --build
 
 ---
 
+## Phase 16 — V2 Advanced Features
+
+- **Workflow Versioning & Rollback** (`WorkflowVersion`, `/api/v1/workflows/{id}/versions/{v1}/compare/{v2}`, `/rollback/{versionNumber}`): Side-by-side step/transition/form diffs and non-destructive rollback to new published versions.
+- **Template Marketplace** (`V18`, `/api/v1/workflow-templates`): Searchable public & organization-private workflow templates with tag/category filtering and one-click workflow creation.
+- **Real-Time Collaboration (SSE)** (`/api/v1/notifications/stream`): Authenticated Server-Sent Events stream for instant task assignment & status notifications with automatic reconnection and polling fallback.
+- **Secure Document Attachments** (`V19`, `/api/v1/requests/{requestId}/attachments`): Strict extension/MIME allowlist, 10 MB cap, private UUID storage (`nosniff`, `Content-Disposition: attachment`), and role/org-scoped download & deletion.
+- **Smart Workflow Recommendations & UX Polish** (`/api/v1/analytics/recommendations`): Advisory, user-controlled bottleneck/SLA/rework recommendations, saved filter views on My Requests, and keyboard shortcuts (`?`, `/`, `g d`/`t`/`r`/`w`).
+
+---
+
 ## Future Enhancements
 
 - Distributed rate limiting via Redis for multi-replica horizontal scaling
-- Full-featured document attachment storage (S3 / object storage with antivirus scanning)
+- Cloud object storage adapter (S3 / GCS) for `FileStorageService` with optional antivirus scanning
 - Live Testcontainers MySQL 8 CI integration tests alongside H2 fast suite
