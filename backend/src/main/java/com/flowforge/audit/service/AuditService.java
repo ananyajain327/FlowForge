@@ -10,6 +10,7 @@ import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.ResourceNotFoundException;
 import com.flowforge.common.util.ClientIpResolver;
 import com.flowforge.common.util.NullSafe;
+import com.flowforge.organization.OrganizationRepository;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -33,12 +34,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 @Slf4j
@@ -52,7 +53,7 @@ public class AuditService {
 
     private final AuditLogRepository auditLogRepository;
     private final ClientIpResolver clientIpResolver;
-    private final ConcurrentHashMap<UUID, Object> orgChainLocks = new ConcurrentHashMap<>();
+    private final OrganizationRepository organizationRepository;
 
     @Transactional
     public AuditLog record(FlowForgeAuditEvent event) {
@@ -69,67 +70,67 @@ public class AuditService {
             return null;
         }
         UUID orgId = event.getOrganizationId();
-        Object lock = orgChainLocks.computeIfAbsent(orgId, k -> new Object());
-        synchronized (lock) {
-            AuditLog previous = auditLogRepository
-                .findTopByOrganizationIdOrderBySequenceNumberDesc(orgId)
-                .orElse(null);
+        organizationRepository.findByIdForUpdate(orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
 
-            long nextSeq = previous == null ? 1L : previous.getSequenceNumber() + 1L;
-            String prevHash = previous == null ? "GENESIS" : previous.getRecordHash();
-            Instant createdAt = Instant.now();
+        AuditLog previous = auditLogRepository
+            .findTopByOrganizationIdOrderBySequenceNumberDesc(orgId)
+            .orElse(null);
 
-            String action = normalizeRequired(event.getAction(), "UNKNOWN_ACTION", 80);
-            String entityType = normalizeRequired(event.getEntityType(), "SYSTEM", 60);
-            AuditOutcome outcome = event.getOutcome() != null ? event.getOutcome() : AuditOutcome.SUCCESS;
+        long nextSeq = previous == null ? 1L : previous.getSequenceNumber() + 1L;
+        String prevHash = previous == null ? "GENESIS" : previous.getRecordHash();
+        Instant createdAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 
-            String ip = event.getIpAddress();
-            String correlationId = event.getCorrelationId();
-            if (ip == null || correlationId == null) {
-                HttpServletRequest req = currentRequest();
-                if (req != null) {
-                    if (ip == null) {
-                        ip = resolveClientIp(req);
-                    }
-                    if (correlationId == null) {
-                        correlationId = req.getHeader("X-Correlation-Id");
-                        if (correlationId == null || correlationId.isBlank()) {
-                            correlationId = req.getHeader("X-Request-Id");
-                        }
+        String action = normalizeRequired(event.getAction(), "UNKNOWN_ACTION", 80);
+        String entityType = normalizeRequired(event.getEntityType(), "SYSTEM", 60);
+        AuditOutcome outcome = event.getOutcome() != null ? event.getOutcome() : AuditOutcome.SUCCESS;
+
+        String ip = event.getIpAddress();
+        String correlationId = event.getCorrelationId();
+        if (ip == null || correlationId == null) {
+            HttpServletRequest req = currentRequest();
+            if (req != null) {
+                if (ip == null) {
+                    ip = resolveClientIp(req);
+                }
+                if (correlationId == null) {
+                    correlationId = req.getHeader("X-Correlation-Id");
+                    if (correlationId == null || correlationId.isBlank()) {
+                        correlationId = req.getHeader("X-Request-Id");
                     }
                 }
             }
-
-            String prevState = sanitizeSensitiveText(event.getPreviousState());
-            String newState = sanitizeSensitiveText(event.getNewState());
-            String metadata = sanitizeSensitiveText(event.getMetadata());
-
-            AuditLog entry = new AuditLog();
-            entry.setId(UUID.randomUUID());
-            entry.setOrganizationId(orgId);
-            entry.setActorUserId(event.getActorUserId());
-            entry.setActorName(truncate(event.getActorName(), 150));
-            entry.setActorRole(truncate(event.getActorRole(), 100));
-            entry.setDepartmentId(event.getDepartmentId());
-            entry.setDepartmentName(truncate(event.getDepartmentName(), 120));
-            entry.setAction(action);
-            entry.setEntityType(entityType);
-            entry.setEntityId(truncate(event.getEntityId(), 80));
-            entry.setEntityDisplay(truncate(event.getEntityDisplay(), 200));
-            entry.setOutcome(outcome);
-            entry.setReason(truncate(sanitizeSensitiveText(event.getReason()), 1000));
-            entry.setIpAddress(truncate(ip, 64));
-            entry.setCorrelationId(truncate(correlationId, 64));
-            entry.setPreviousState(prevState);
-            entry.setNewState(newState);
-            entry.setMetadata(metadata);
-            entry.setSequenceNumber(nextSeq);
-            entry.setPreviousHash(prevHash);
-            entry.setCreatedAt(createdAt);
-            entry.setRecordHash(computeHash(entry));
-
-            return auditLogRepository.save(entry);
         }
+
+        String prevState = sanitizeSensitiveText(event.getPreviousState());
+        String newState = sanitizeSensitiveText(event.getNewState());
+        String metadata = sanitizeSensitiveText(event.getMetadata());
+
+        AuditLog entry = new AuditLog();
+        entry.setId(UUID.randomUUID());
+        entry.setOrganizationId(orgId);
+        entry.setActorUserId(event.getActorUserId());
+        entry.setActorName(truncate(event.getActorName(), 150));
+        entry.setActorRole(truncate(event.getActorRole(), 100));
+        entry.setDepartmentId(event.getDepartmentId());
+        entry.setDepartmentName(truncate(event.getDepartmentName(), 120));
+        entry.setAction(action);
+        entry.setEntityType(entityType);
+        entry.setEntityId(truncate(event.getEntityId(), 80));
+        entry.setEntityDisplay(truncate(event.getEntityDisplay(), 200));
+        entry.setOutcome(outcome);
+        entry.setReason(truncate(sanitizeSensitiveText(event.getReason()), 1000));
+        entry.setIpAddress(truncate(ip, 64));
+        entry.setCorrelationId(truncate(correlationId, 64));
+        entry.setPreviousState(prevState);
+        entry.setNewState(newState);
+        entry.setMetadata(metadata);
+        entry.setSequenceNumber(nextSeq);
+        entry.setPreviousHash(prevHash);
+        entry.setCreatedAt(createdAt);
+        entry.setRecordHash(computeHash(entry));
+
+        return auditLogRepository.save(entry);
     }
 
     @Transactional(readOnly = true)
@@ -350,7 +351,8 @@ public class AuditService {
             nonNull(entry.getEntityType()),
             nonNull(entry.getEntityId()),
             entry.getOutcome() != null ? entry.getOutcome().name() : "",
-            entry.getCreatedAt() != null ? entry.getCreatedAt().toString() : "",
+            entry.getCreatedAt() != null
+                ? entry.getCreatedAt().truncatedTo(ChronoUnit.SECONDS).toString() : "",
             nonNull(entry.getPreviousState()),
             nonNull(entry.getNewState())
         );

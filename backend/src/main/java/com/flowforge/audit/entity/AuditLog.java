@@ -15,6 +15,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Getter
@@ -102,7 +103,7 @@ public class AuditLog {
             this.id = UUID.randomUUID();
         }
         if (this.createdAt == null) {
-            this.createdAt = Instant.now();
+            this.createdAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
         }
         if (this.outcome == null) {
             this.outcome = AuditOutcome.SUCCESS;
