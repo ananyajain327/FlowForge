@@ -16,6 +16,7 @@ import com.flowforge.request.dto.CreateRequestDto;
 import com.flowforge.sla.dto.EscalationRuleDto;
 import com.flowforge.sla.dto.SlaPolicyRequest;
 import com.flowforge.sla.dto.UpdateSlaPolicyStatusRequest;
+import com.flowforge.sla.entity.EscalationRecord;
 import com.flowforge.sla.entity.SlaTrackingRecord;
 import com.flowforge.sla.repository.EscalationRecordRepository;
 import com.flowforge.sla.repository.SlaEventRepository;
@@ -100,11 +101,15 @@ class SlaAndEscalationIntegrationTest {
     private User acmeManager;
     private User acmeApprover1;
     private User acmeApprover2;
+    private User acmeRequester;
+    private User acmeRequester2;
 
     private String adminToken;
     private String managerToken;
     private String approver1Token;
+    private String approver2Token;
     private String requesterToken;
+    private String requester2Token;
     private String betaAdminToken;
 
     @BeforeEach
@@ -126,13 +131,16 @@ class SlaAndEscalationIntegrationTest {
 
         acmeApprover1 = createUser(acmeOrg, engDept, "Approver One", "approver1@acme-p9.test", RoleName.APPROVER);
         acmeApprover2 = createUser(acmeOrg, engDept, "Approver Two", "approver2@acme-p9.test", RoleName.APPROVER);
-        createUser(acmeOrg, engDept, "Requester", "requester@acme-p9.test", RoleName.REQUESTER);
+        acmeRequester = createUser(acmeOrg, engDept, "Requester", "requester@acme-p9.test", RoleName.REQUESTER);
+        acmeRequester2 = createUser(acmeOrg, engDept, "Other Requester", "other-requester@acme-p9.test", RoleName.REQUESTER);
         createUser(betaOrg, null, "Beta Admin", "admin@beta-p9.test", RoleName.ADMIN);
 
         adminToken = login("admin@acme-p9.test");
         managerToken = login("manager@acme-p9.test");
         approver1Token = login("approver1@acme-p9.test");
+        approver2Token = login("approver2@acme-p9.test");
         requesterToken = login("requester@acme-p9.test");
+        requester2Token = login("other-requester@acme-p9.test");
         betaAdminToken = login("admin@beta-p9.test");
     }
 
@@ -381,6 +389,98 @@ class SlaAndEscalationIntegrationTest {
         SlaTrackingRecord completed = slaRecordRepository.findByTaskId(taskId).orElseThrow();
         assertEquals(SlaStatus.COMPLETED, completed.getStatus());
         assertTrue(Boolean.TRUE.equals(completed.getWithinSla()));
+    }
+
+    @Test
+    void taskEscalationHistoryEnforcesTaskVisibility() throws Exception {
+        UUID wfId = createPublishedWorkflow(adminToken, "Escalation Visibility Flow");
+
+        MvcResult reqRes = mockMvc.perform(post("/api/v1/requests")
+                .header("Authorization", "Bearer " + requesterToken)
+                .contentType(jsonMediaType())
+                .content(toJson(new CreateRequestDto(
+                    wfId, engDept.getId(), "Visibility Request", null,
+                    Map.of("amount", 100, "reason", "Access check"), false, null
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID taskId = extractFirstTaskId(reqRes);
+
+        SlaTrackingRecord record = slaRecordRepository.findByTaskId(taskId).orElseThrow();
+        EscalationRecord escalation = new EscalationRecord();
+        escalation.setOrganizationId(acmeOrg.getId());
+        escalation.setSlaRecord(record);
+        escalation.setTask(record.getTask());
+        escalation.setRequest(record.getRequest());
+        escalation.setEscalationLevel(1);
+        escalation.setTargetType(EscalationTargetType.DEPARTMENT_HEAD);
+        escalation.setTargetUser(acmeManager);
+        escalation.setNotes("Sensitive escalation notes");
+        escalation.setEscalatedAt(Instant.now());
+        escalationRepository.saveAndFlush(escalation);
+
+        String path = "/api/v1/sla/tasks/" + taskId + "/escalations";
+
+        mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", nnHasSize(1)))
+            .andExpect(jsonPath("$.data[0].taskId").value(taskId.toString()))
+            .andExpect(jsonPath("$.data[0].notes").value("Sensitive escalation notes"))
+            .andExpect(jsonPath("$.data[0].targetUserName").value(acmeManager.getFullName()));
+
+        mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + managerToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", nnHasSize(1)));
+
+        mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + approver1Token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", nnHasSize(1)));
+
+        MvcResult forbiddenApprover = mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + approver2Token))
+            .andExpect(status().isForbidden())
+            .andReturn();
+        assertFalse(forbiddenApprover.getResponse().getContentAsString().contains("Sensitive escalation notes"));
+        assertFalse(forbiddenApprover.getResponse().getContentAsString().contains(acmeManager.getFullName()));
+
+        mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + requesterToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", nnHasSize(1)));
+
+        MvcResult forbiddenRequester = mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + requester2Token))
+            .andExpect(status().isForbidden())
+            .andReturn();
+        assertFalse(forbiddenRequester.getResponse().getContentAsString().contains("Sensitive escalation notes"));
+        assertFalse(forbiddenRequester.getResponse().getContentAsString().contains(acmeManager.getFullName()));
+
+        mockMvc.perform(get(path)
+                .header("Authorization", "Bearer " + betaAdminToken))
+            .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/api/v1/sla/tasks/" + UUID.randomUUID() + "/escalations")
+                .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isNotFound());
+
+        MvcResult noEscalationRes = mockMvc.perform(post("/api/v1/requests")
+                .header("Authorization", "Bearer " + requesterToken)
+                .contentType(jsonMediaType())
+                .content(toJson(new CreateRequestDto(
+                    wfId, engDept.getId(), "No Escalation Request", null,
+                    Map.of("amount", 200, "reason", "No escalation"), false, null
+                ))))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID noEscalationTaskId = extractFirstTaskId(noEscalationRes);
+
+        mockMvc.perform(get("/api/v1/sla/tasks/" + noEscalationTaskId + "/escalations")
+                .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", nnHasSize(0)));
     }
 
     // -------------------------------------------------------------------------

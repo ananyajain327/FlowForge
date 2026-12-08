@@ -7,6 +7,9 @@ import com.flowforge.organization.Organization;
 import com.flowforge.organization.OrganizationRepository;
 import com.flowforge.organization.OrganizationStatus;
 import com.flowforge.request.dto.CreateRequestDto;
+import com.flowforge.notification.repository.NotificationOutboxEventRepository;
+import com.flowforge.notification.service.NotificationOutboxStore;
+import com.flowforge.notification.service.NotificationService;
 import com.flowforge.sla.EscalationTargetType;
 import com.flowforge.sla.SlaDurationUnit;
 import com.flowforge.sla.dto.EscalationRuleDto;
@@ -67,6 +70,9 @@ class Phase15EndToEndJourneyTest {
     @Autowired private UserRepository userRepository;
     @Autowired private RoleRepository roleRepository;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private NotificationOutboxEventRepository notificationOutboxRepository;
+    @Autowired private NotificationOutboxStore notificationOutboxStore;
+    @Autowired private NotificationService notificationService;
 
     @Test
     void completePlatformJourneyFromOrgSetupToAiCopilotShouldSucceed() throws Exception {
@@ -170,6 +176,38 @@ class Phase15EndToEndJourneyTest {
                 .header("Authorization", "Bearer " + requesterToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.status").value("COMPLETED"));
+
+        final java.util.UUID orgIdRef = org.getId();
+        final java.util.Set<java.util.UUID> allowedRecipients = java.util.Set.of(admin.getId(), requester.getId(), approver.getId());
+        notificationOutboxRepository.findAll().stream()
+            .filter(e -> e.getStatus() == com.flowforge.notification.NotificationOutboxStatus.PENDING)
+            .filter(e -> orgIdRef.equals(e.getOrganizationId()))
+            .filter(e -> e.getRecipientUserId() != null && allowedRecipients.contains(e.getRecipientUserId()))
+            .forEach(e -> {
+                var payload = notificationOutboxStore.readPayload(e.getPayloadJson());
+                notificationService.processNotificationEvent(com.flowforge.common.event.FlowForgeNotificationEvent.builder()
+                    .organizationId(payload.organizationId())
+                    .recipientUserId(payload.recipientUserId())
+                    .recipientEmail(payload.recipientEmail())
+                    .recipientName(payload.recipientName())
+                    .type(payload.type())
+                    .priority(payload.priority())
+                    .title(payload.title())
+                    .message(payload.message())
+                    .relatedRequestId(payload.relatedRequestId())
+                    .relatedTaskId(payload.relatedTaskId())
+                    .relatedWorkflowId(payload.relatedWorkflowId())
+                    .actionUrl(payload.actionUrl())
+                    .dedupKey(payload.dedupKey())
+                    .metadataSummary(payload.metadataSummary())
+                    .emailTemplate(payload.emailTemplate())
+                    .emailSubject(payload.emailSubject())
+                    .critical(payload.critical())
+                    .sendEmail(payload.sendEmail())
+                    .build());
+                e.setStatus(com.flowforge.notification.NotificationOutboxStatus.PROCESSED);
+                notificationOutboxRepository.save(e);
+            });
 
         // 7. Verify notifications & audit chain integrity
         mockMvc.perform(get("/api/v1/notifications")

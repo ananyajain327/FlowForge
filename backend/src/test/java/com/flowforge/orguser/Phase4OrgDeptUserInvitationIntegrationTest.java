@@ -93,27 +93,27 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
 
         // Unauthenticated requests are rejected
         mockMvc.perform(get("/api/v1/organizations/me"))
-            .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized());
 
         // Normal user can read own organization
         mockMvc.perform(get("/api/v1/organizations/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaReqToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.id").value(orgA.getId().toString()))
-            .andExpect(jsonPath("$.data.name").value("Org Alpha"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(orgA.getId().toString()))
+                .andExpect(jsonPath("$.data.name").value("Org Alpha"));
 
         // Non-admin cannot create or update organization
         mockMvc.perform(post("/api/v1/organizations")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaReqToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Forbidden Org"))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(put("/api/v1/organizations/" + orgA.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaReqToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Hacked Name"))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         // Admin can create an organization and duplicate slug is rejected
         String uniqueSlug = "gamma-" + shortId();
@@ -121,47 +121,45 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaAdminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "name", "Org Gamma",
-                    "slug", uniqueSlug,
-                    "contactEmail", "hello@gamma.example.com",
-                    "industry", "Technology"
-                ))))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.slug").value(uniqueSlug))
-            .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+                        "name", "Org Gamma",
+                        "slug", uniqueSlug,
+                        "contactEmail", "hello@gamma.example.com",
+                        "industry", "Technology"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.slug").value(uniqueSlug))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
 
         mockMvc.perform(post("/api/v1/organizations")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaAdminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Org Gamma 2", "slug", uniqueSlug))))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
 
         // Admin can update own organization
         mockMvc.perform(put("/api/v1/organizations/" + orgA.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaAdminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "name", "Org Alpha Updated",
-                    "description", "Updated description",
-                    "contactEmail", "ops@alpha.example.com",
-                    "contactPhone", "+1-555-0100",
-                    "industry", "Education"
-                ))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.name").value("Org Alpha Updated"))
-            .andExpect(jsonPath("$.data.contactEmail").value("ops@alpha.example.com"))
-            .andExpect(jsonPath("$.data.industry").value("Education"));
+                        "name", "Org Alpha Updated",
+                        "description", "Updated description",
+                        "contactEmail", "ops@alpha.example.com",
+                        "contactPhone", "+1-555-0100",
+                        "industry", "Education"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Org Alpha Updated"))
+                .andExpect(jsonPath("$.data.contactEmail").value("ops@alpha.example.com"))
+                .andExpect(jsonPath("$.data.industry").value("Education"));
 
         // Cross-tenant access and update must be forbidden even for ADMIN of Org A
         mockMvc.perform(get("/api/v1/organizations/" + orgB.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaAdminToken))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(put("/api/v1/organizations/" + orgB.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + alphaAdminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Tampered Beta"))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -183,16 +181,15 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "name", "Computer Science",
-                    "code", "CSE",
-                    "description", "Engineering dept",
-                    "managerUserId", managerA.getId().toString()
-                ))))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.name").value("Computer Science"))
-            .andExpect(jsonPath("$.data.code").value("CSE"))
-            .andExpect(jsonPath("$.data.managerUserId").value(managerA.getId().toString()))
-            .andReturn();
+                        "name", "Computer Science",
+                        "code", "CSE",
+                        "description", "Engineering dept",
+                        "managerUserId", managerA.getId().toString()))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value("Computer Science"))
+                .andExpect(jsonPath("$.data.code").value("CSE"))
+                .andExpect(jsonPath("$.data.managerUserId").value(managerA.getId().toString()))
+                .andReturn();
 
         String deptId = extractData(createRes).path("id").asText();
 
@@ -201,24 +198,23 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "computer science", "code", "CSE2"))))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
 
         mockMvc.perform(post("/api/v1/departments")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Other Dept", "code", "cse"))))
-            .andExpect(status().isConflict());
+                .andExpect(status().isConflict());
 
         // Cross-org manager assignment rejected
         mockMvc.perform(post("/api/v1/departments")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "name", "Finance",
-                    "code", "FIN",
-                    "managerUserId", externalUserB.getId().toString()
-                ))))
-            .andExpect(status().isNotFound());
+                        "name", "Finance",
+                        "code", "FIN",
+                        "managerUserId", externalUserB.getId().toString()))))
+                .andExpect(status().isNotFound());
 
         // Same department name allowed in a different organization
         String orgBToken = login("duser.b@example.com");
@@ -226,7 +222,7 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + orgBToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("name", "Computer Science", "code", "CSE"))))
-            .andExpect(status().isCreated());
+                .andExpect(status().isCreated());
 
         // Assign user to department and verify stats + search + pagination
         Department deptEntity = departmentRepository.findById(NullSafe.uuid(UUID.fromString(deptId))).orElseThrow();
@@ -239,55 +235,55 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .param("page", "0")
                 .param("size", "5")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + reqToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.items.length()").value(1))
-            .andExpect(jsonPath("$.data.items[0].userCount").value(1));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].userCount").value(1));
 
         mockMvc.perform(get("/api/v1/departments/" + deptId + "/stats")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + reqToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalUsers").value(1))
-            .andExpect(jsonPath("$.data.activeUsers").value(1));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalUsers").value(1))
+                .andExpect(jsonPath("$.data.activeUsers").value(1));
 
-        // Permitted manager can view department users & update own department description, but cannot reassign manager
+        // Permitted manager can view department users & update own department
+        // description, but cannot reassign manager
         mockMvc.perform(get("/api/v1/departments/" + deptId + "/users")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.length()").value(1));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1));
 
         mockMvc.perform(get("/api/v1/departments/" + deptId + "/users")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + reqToken))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(put("/api/v1/departments/" + deptId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "name", "Computer Science",
-                    "code", "CSE",
-                    "description", "Updated by assigned manager",
-                    "managerUserId", adminA.getId().toString()
-                ))))
-            .andExpect(status().isForbidden());
+                        "name", "Computer Science",
+                        "code", "CSE",
+                        "description", "Updated by assigned manager",
+                        "managerUserId", adminA.getId().toString()))))
+                .andExpect(status().isForbidden());
 
         // Admin deactivates department, requester cannot deactivate
         mockMvc.perform(patch("/api/v1/departments/" + deptId + "/status")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + reqToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("status", "INACTIVE"))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(patch("/api/v1/departments/" + deptId + "/status")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("status", "INACTIVE"))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.status").value("INACTIVE"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("INACTIVE"));
 
         // Cross-tenant department read returns 404
         mockMvc.perform(get("/api/v1/departments/" + deptId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + orgBToken))
-            .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -318,70 +314,71 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .param("departmentId", deptEng.getId().toString())
                 .param("status", "ACTIVE")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.items.length()").value(1))
-            .andExpect(jsonPath("$.data.items[0].email").value("ucara@example.com"))
-            .andExpect(jsonPath("$.data.items[0].passwordHash").doesNotExist());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].email").value("ucara@example.com"))
+                .andExpect(jsonPath("$.data.items[0].passwordHash").doesNotExist());
 
         // Requester cannot list users
         mockMvc.perform(get("/api/v1/users")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + requesterToken))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
-        // Manager only sees Engineering users and is blocked from querying HR department
+        // Manager only sees Engineering users and is blocked from querying HR
+        // department
         mockMvc.perform(get("/api/v1/users")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalElements").value(3));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(3));
 
         mockMvc.perform(get("/api/v1/users")
                 .param("departmentId", deptHr.getId().toString())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/users/" + requesterHr.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         // Admin cannot change own roles or deactivate self
         mockMvc.perform(patch("/api/v1/users/" + adminA.getId() + "/roles")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("roles", List.of("REQUESTER")))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         mockMvc.perform(patch("/api/v1/users/" + adminA.getId() + "/status")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("active", false))))
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
 
         // Manager cannot assign roles or update users
         mockMvc.perform(patch("/api/v1/users/" + approverEng.getId() + "/roles")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + managerToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("roles", List.of("ADMIN")))))
-            .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden());
 
         // Admin reassigns department and roles on another org user
         mockMvc.perform(patch("/api/v1/users/" + requesterHr.getId() + "/department")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("departmentId", deptEng.getId().toString()))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.departmentId").value(deptEng.getId().toString()));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.departmentId").value(deptEng.getId().toString()));
 
         mockMvc.perform(patch("/api/v1/users/" + approverEng.getId() + "/roles")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("roles", List.of("APPROVER", "MANAGER")))))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.roles.length()").value(2));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roles.length()").value(2));
 
         // Cross-tenant user access returns 404
         mockMvc.perform(get("/api/v1/users/" + externalB.getId())
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -400,26 +397,24 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "email", "new.admin@example.com",
-                    "role", "ADMIN"
-                ))))
-            .andExpect(status().isForbidden());
+                        "email", "new.admin@example.com",
+                        "role", "ADMIN"))))
+                .andExpect(status().isForbidden());
 
         // Create invitation for APPROVER in deptA
         MvcResult createInvite = mockMvc.perform(post("/api/v1/invitations")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "email", "New.Member@Example.com",
-                    "departmentId", deptA.getId().toString(),
-                    "role", "APPROVER"
-                ))))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.email").value("new.member@example.com"))
-            .andExpect(jsonPath("$.data.status").value("PENDING"))
-            .andExpect(jsonPath("$.data.deliveryMode").value("DEV_PREVIEW"))
-            .andExpect(jsonPath("$.data.devInvitationToken").isNotEmpty())
-            .andReturn();
+                        "email", "New.Member@Example.com",
+                        "departmentId", deptA.getId().toString(),
+                        "role", "APPROVER"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.email").value("new.member@example.com"))
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.deliveryMode").value("DEV_PREVIEW"))
+                .andExpect(jsonPath("$.data.devInvitationToken").isNotEmpty())
+                .andReturn();
 
         JsonNode inviteData = extractData(createInvite);
         String inviteId = inviteData.path("id").asText();
@@ -430,84 +425,80 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "email", "new.member@example.com",
-                    "role", "REQUESTER"
-                ))))
-            .andExpect(status().isConflict());
+                        "email", "new.member@example.com",
+                        "role", "REQUESTER"))))
+                .andExpect(status().isConflict());
 
         // Public validate returns valid preview
         mockMvc.perform(get("/api/v1/invitations/validate")
                 .param("token", rawToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.valid").value(true))
-            .andExpect(jsonPath("$.data.organizationName").value("Invite Org"))
-            .andExpect(jsonPath("$.data.departmentName").value("Operations"))
-            .andExpect(jsonPath("$.data.role").value("APPROVER"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(true))
+                .andExpect(jsonPath("$.data.organizationName").value("Invite Org"))
+                .andExpect(jsonPath("$.data.departmentName").value("Operations"))
+                .andExpect(jsonPath("$.data.role").value("APPROVER"));
 
         // Dashboard reflects pending invitation
         mockMvc.perform(get("/api/v1/organizations/me/dashboard")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.totalUsers").value(1))
-            .andExpect(jsonPath("$.data.pendingInvitations").value(1))
-            .andExpect(jsonPath("$.data.totalDepartments").value(1));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalUsers").value(1))
+                .andExpect(jsonPath("$.data.pendingInvitations").value(1))
+                .andExpect(jsonPath("$.data.totalDepartments").value(1));
 
         // Cross-tenant revocation blocked (404)
         mockMvc.perform(delete("/api/v1/invitations/" + inviteId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherAdminToken))
-            .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound());
 
         // Accept invitation creates user in orgA + deptA with APPROVER role
         mockMvc.perform(post("/api/v1/invitations/accept")
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "token", rawToken,
-                    "fullName", "New Member",
-                    "password", "StrongPass123",
-                    "confirmPassword", "StrongPass123"
-                ))))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
-            .andExpect(jsonPath("$.data.user.organizationId").value(orgA.getId().toString()))
-            .andExpect(jsonPath("$.data.user.departmentId").value(deptA.getId().toString()))
-            .andExpect(jsonPath("$.data.user.roles[0]").value("APPROVER"));
+                        "token", rawToken,
+                        "fullName", "New Member",
+                        "password", "StrongPass123",
+                        "confirmPassword", "StrongPass123"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.user.organizationId").value(orgA.getId().toString()))
+                .andExpect(jsonPath("$.data.user.departmentId").value(deptA.getId().toString()))
+                .andExpect(jsonPath("$.data.user.roles[0]").value("APPROVER"));
 
         // Re-accepting accepted invitation returns conflict
         mockMvc.perform(post("/api/v1/invitations/accept")
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "token", rawToken,
-                    "fullName", "New Member",
-                    "password", "StrongPass123",
-                    "confirmPassword", "StrongPass123"
-                ))))
-            .andExpect(status().isConflict());
+                        "token", rawToken,
+                        "fullName", "New Member",
+                        "password", "StrongPass123",
+                        "confirmPassword", "StrongPass123"))))
+                .andExpect(status().isConflict());
 
         // Test revocation flow
         MvcResult revokeTargetRes = mockMvc.perform(post("/api/v1/invitations")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken)
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of("email", "revoked@example.com", "role", "REQUESTER"))))
-            .andExpect(status().isCreated())
-            .andReturn();
+                .andExpect(status().isCreated())
+                .andReturn();
         JsonNode revokeNode = extractData(revokeTargetRes);
         String revokeId = revokeNode.path("id").asText();
         String revokeRawToken = revokeNode.path("devInvitationToken").asText();
 
         mockMvc.perform(delete("/api/v1/invitations/" + revokeId)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.status").value("REVOKED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REVOKED"));
 
         mockMvc.perform(post("/api/v1/invitations/accept")
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "token", revokeRawToken,
-                    "fullName", "Revoked User",
-                    "password", "StrongPass123",
-                    "confirmPassword", "StrongPass123"
-                ))))
-            .andExpect(status().isBadRequest());
+                        "token", revokeRawToken,
+                        "fullName", "Revoked User",
+                        "password", "StrongPass123",
+                        "confirmPassword", "StrongPass123"))))
+                .andExpect(status().isBadRequest());
 
         // Test expired invitation
         Role reqRole = roleRepository.findByName(RoleName.REQUESTER).orElseThrow();
@@ -524,19 +515,18 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
 
         mockMvc.perform(get("/api/v1/invitations/validate")
                 .param("token", expiredRawToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.valid").value(false))
-            .andExpect(jsonPath("$.data.status").value("EXPIRED"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.valid").value(false))
+                .andExpect(jsonPath("$.data.status").value("EXPIRED"));
 
         mockMvc.perform(post("/api/v1/invitations/accept")
                 .contentType(jsonMediaType())
                 .content(toJson(Map.of(
-                    "token", expiredRawToken,
-                    "fullName", "Expired User",
-                    "password", "StrongPass123",
-                    "confirmPassword", "StrongPass123"
-                ))))
-            .andExpect(status().isBadRequest());
+                        "token", expiredRawToken,
+                        "fullName", "Expired User",
+                        "password", "StrongPass123",
+                        "confirmPassword", "StrongPass123"))))
+                .andExpect(status().isBadRequest());
 
         assertThat(userRepository.findByEmailIgnoreCase("expired@example.com")).isEmpty();
     }
@@ -560,13 +550,12 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
     }
 
     private User createUser(
-        Organization org,
-        Department dept,
-        String fullName,
-        String email,
-        RoleName roleName,
-        boolean active
-    ) {
+            Organization org,
+            Department dept,
+            String fullName,
+            String email,
+            RoleName roleName,
+            boolean active) {
         Role role = roleRepository.findByName(roleName).orElseThrow();
         User user = new User();
         user.setOrganization(org);
@@ -586,8 +575,8 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/v1/auth/login")
                 .contentType(jsonMediaType())
                 .content(toJson(body)))
-            .andExpect(status().isOk())
-            .andReturn();
+                .andExpect(status().isOk())
+                .andReturn();
         return extractData(result).path("accessToken").asText();
     }
 
@@ -613,4 +602,5 @@ class Phase4OrgDeptUserInvitationIntegrationTest {
     private @NonNull String toJson(Object value) throws Exception {
         return objectMapper.writeValueAsString(value);
     }
+
 }
