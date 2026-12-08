@@ -34,7 +34,7 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
 
     @PostMapping("/bootstrap-admin")
-    @Operation(summary = "Bootstrap the very first organization and ADMIN account (only succeeds when zero ADMINs exist)")
+    @Operation(summary = "Controlled deployment bootstrap (disabled by default)")
     public ResponseEntity<ApiResponse<AuthResponse>> bootstrapFirstAdmin(
         @Valid @RequestBody RegisterRequest request,
         @RequestHeader(value = "X-Bootstrap-Secret", required = false) String bootstrapSecret,
@@ -44,11 +44,11 @@ public class AuthController {
         authRateLimiter.checkAndAcquire("bootstrap-admin", clientIp, request.email());
         AuthResponse response = authenticationService.bootstrapFirstAdmin(request, bootstrapSecret);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.ok("Initial administrator and workspace bootstrapped successfully", response));
+            .body(ApiResponse.ok("Initial administrator account created", response));
     }
 
     @PostMapping("/register")
-    @Operation(summary = "Register a new user account and organization workspace (assigns REQUESTER role)")
+    @Operation(summary = "Create a new organization workspace and its initial ADMIN account")
     public ResponseEntity<ApiResponse<AuthResponse>> register(
         @Valid @RequestBody RegisterRequest request,
         HttpServletRequest httpRequest
@@ -57,7 +57,7 @@ public class AuthController {
         authRateLimiter.checkAndAcquire("register", clientIp, request.email());
         AuthResponse response = authenticationService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.ok("Account registered successfully", response));
+            .body(ApiResponse.ok("Workspace created successfully", response));
     }
 
     @PostMapping("/login")

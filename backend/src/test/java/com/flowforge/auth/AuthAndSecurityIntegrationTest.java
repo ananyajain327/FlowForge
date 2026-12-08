@@ -74,7 +74,7 @@ class AuthAndSecurityIntegrationTest {
     private JwtProperties jwtProperties;
 
     @Test
-    void registerSuccessNormalizesEmailHashesPasswordAndAssignsRequesterRole() throws Exception {
+    void registerSuccessNormalizesEmailHashesPasswordAndAssignsAdminRole() throws Exception {
         Map<String, String> payload = Map.of(
             "fullName", "Ananya Jain",
             "email", "  Ananya.Test@Example.COM ",
@@ -91,7 +91,7 @@ class AuthAndSecurityIntegrationTest {
             .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
             .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.data.user.email").value("ananya.test@example.com"))
-            .andExpect(jsonPath("$.data.user.roles[0]").value("REQUESTER"))
+            .andExpect(jsonPath("$.data.user.roles[0]").value("ADMIN"))
             .andExpect(jsonPath("$.data.user.passwordHash").doesNotExist())
             .andReturn();
 
@@ -99,7 +99,7 @@ class AuthAndSecurityIntegrationTest {
         assertThat(saved.getPasswordHash()).isNotEqualTo("StrongPass123");
         assertThat(saved.getPasswordHash()).startsWith("$2");
         assertThat(passwordEncoder.matches("StrongPass123", saved.getPasswordHash())).isTrue();
-        assertThat(saved.getRoles()).extracting(role -> role.getName()).containsExactly(RoleName.REQUESTER);
+        assertThat(saved.getRoles()).extracting(role -> role.getName()).containsExactly(RoleName.ADMIN);
 
         String token = objectMapper.readTree(result.getResponse().getContentAsString())
             .path("data").path("accessToken").asText();

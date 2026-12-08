@@ -47,7 +47,7 @@ The script:
 
 - activates the `local` Spring profile and binds the backend to `127.0.0.1`
 - creates `%LOCALAPPDATA%\FlowForge\data\flowforge_local.mv.db`
-- creates stable local JWT/bootstrap secrets under `%LOCALAPPDATA%\FlowForge\secrets`
+- creates stable local JWT/bootstrap secrets under `%LOCALAPPDATA%\FlowForge\secrets` (bootstrap endpoint remains disabled by default; secret is for explicit controlled bootstrap only)
 - keeps Flyway enabled and Hibernate in `validate` mode
 - leaves the H2 console disabled
 
@@ -57,7 +57,8 @@ first, then run:
 ```powershell
 $env:FLOWFORGE_LOCAL_DATA_DIR = "$env:LOCALAPPDATA\FlowForge\data"
 $env:JWT_SECRET = "<at-least-32-character-local-secret>"
-$env:BOOTSTRAP_SECRET = "<local-bootstrap-secret>"
+$env:BOOTSTRAP_ENABLED = "false"  # keep disabled for normal multi-tenant local use
+$env:BOOTSTRAP_SECRET = "<local-bootstrap-secret>"  # required only if BOOTSTRAP_ENABLED=true
 cd backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
 ```

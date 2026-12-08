@@ -189,7 +189,7 @@ class Phase13SecurityHardeningIntegrationTest {
     }
 
     @Test
-    void registrationAssignsRequesterOnlyAndRbacBlocksUnauthorizedEndpoints() throws Exception {
+    void registrationAssignsWorkspaceOwnerAdminAndRbacBlocksUnauthorizedEndpoints() throws Exception {
         String regEmail = "newuser-" + UUID.randomUUID().toString().substring(0, 6) + "@sec.test";
         MvcResult regRes = mockMvc.perform(post("/api/v1/auth/register")
                 .contentType(jsonType())
@@ -201,31 +201,32 @@ class Phase13SecurityHardeningIntegrationTest {
                     "organizationName", "New Workspace " + UUID.randomUUID().toString().substring(0, 6)
                 ))))
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.data.user.roles[0]").value("REQUESTER"))
+            .andExpect(jsonPath("$.data.user.roles[0]").value("ADMIN"))
             .andReturn();
         String newToken = readJson(regRes).path("data").path("accessToken").asText();
+        org.assertj.core.api.Assertions.assertThat(newToken).isNotBlank();
 
         // Requester blocked from privileged endpoints
         mockMvc.perform(post("/api/v1/departments")
-                .header("Authorization", "Bearer " + newToken)
+                .header("Authorization", "Bearer " + requesterAToken)
                 .contentType(jsonType())
                 .content(json(Map.of("name", "Rogue Dept", "code", "ROGUE"))))
             .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/audit-logs")
-                .header("Authorization", "Bearer " + newToken))
+                .header("Authorization", "Bearer " + requesterAToken))
             .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/analytics/departments/performance")
-                .header("Authorization", "Bearer " + newToken))
+                .header("Authorization", "Bearer " + requesterAToken))
             .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/email-delivery/status")
-                .header("Authorization", "Bearer " + newToken))
+                .header("Authorization", "Bearer " + requesterAToken))
             .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/ai/usage/analytics")
-                .header("Authorization", "Bearer " + newToken))
+                .header("Authorization", "Bearer " + requesterAToken))
             .andExpect(status().isForbidden());
 
         // Self-role modification and self-deactivation blocked
@@ -400,7 +401,7 @@ class Phase13SecurityHardeningIntegrationTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.errorCode").value("NOT_FOUND"));
 
-        // F-01: bootstrap-admin rejects with 409 Conflict when an ADMIN already exists
+        // F-01: bootstrap-admin is disabled by default in multi-tenant mode
         mockMvc.perform(post("/api/v1/auth/bootstrap-admin")
                 .contentType(jsonType())
                 .content(json(Map.of(
@@ -410,7 +411,8 @@ class Phase13SecurityHardeningIntegrationTest {
                     "confirmPassword", TEST_PASSWORD,
                     "organizationName", "Blocked Org"
                 ))))
-            .andExpect(status().isConflict());
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
 
         // F-07: Same idempotencyKey in Org B does not collide with Org A
         WorkflowRequest wfB = new WorkflowRequest(

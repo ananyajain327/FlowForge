@@ -151,7 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try {
         const res = await window.FlowApi.register(payload);
         window.FlowAuth.saveSession(res.data, false);
-        window.FlowUI.toast("Account created successfully!", "success");
+        window.FlowUI.toast("Workspace created. You are the initial administrator.", "success");
         window.location.href = "dashboard.html";
       } catch (err) {
         const fieldMsg = err.fieldErrors

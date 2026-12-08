@@ -54,7 +54,13 @@ User accounts (`users`) are scoped to one organization and optionally assigned t
 
 ---
 
-## 5. Invitation Flow
+## 5. Workspace Onboarding Paths
+
+- **Create a new workspace:** public self-registration creates a new organization and assigns the creator as its initial `ADMIN`.
+- **Join an existing workspace:** invitation acceptance creates the user in the invited organization with the invited role.
+- **Controlled deployment bootstrap:** optional and disabled by default. It is only for explicitly controlled single-tenant deployments and requires a nonblank secret plus an explicit enable flag.
+
+## 6. Invitation Flow
 
 Email delivery via Spring Mail is scheduled for Phase 10. Until then, FlowForge generates secure invitations and exposes a **development-only preview link** (`deliveryMode: "DEV_PREVIEW"`) on creation without pretending an email was sent.
 
@@ -131,7 +137,9 @@ Email delivery via Spring Mail is scheduled for Phase 10. Until then, FlowForge 
 
 Configure optional Phase 4 environment variables in `.env` or your shell (defaults are already set in `application.properties`):
 - `INVITATION_EXPIRATION_HOURS=72`
-- `INVITATION_ALLOW_ADMIN_ROLE=false`
+- INVITATION_ALLOW_ADMIN_ROLE=false
+- `BOOTSTRAP_ENABLED=false` (controlled deployment bootstrap disabled by default)
+- `BOOTSTRAP_SECRET` must be nonblank when bootstrap is explicitly enabled
 - `FRONTEND_BASE_URL=http://127.0.0.1:5500`
 
 Run the backend and serve `frontend/` via a static HTTP server (e.g., VS Code Live Server on port `5500` or `python -m http.server 5500 --directory frontend`), then open `/pages/dashboard.html`, `/pages/organization.html`, `/pages/departments.html`, `/pages/users.html`, `/pages/invitations.html`, and `/pages/profile.html`.

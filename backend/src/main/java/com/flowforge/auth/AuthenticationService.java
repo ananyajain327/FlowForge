@@ -8,6 +8,7 @@ import com.flowforge.auth.dto.RegisterRequest;
 import com.flowforge.common.event.FlowForgeAuditEvent;
 import com.flowforge.common.exception.BadRequestException;
 import com.flowforge.common.exception.ConflictException;
+import com.flowforge.common.exception.ForbiddenActionException;
 import com.flowforge.common.exception.InvalidCredentialsException;
 import com.flowforge.common.util.NullSafe;
 import com.flowforge.common.util.SlugUtils;
@@ -28,7 +29,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -42,6 +42,7 @@ import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -49,6 +50,8 @@ import java.util.UUID;
 public class AuthenticationService {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final Pattern STRONG_PASSWORD =
+        Pattern.compile("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$");
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -56,28 +59,40 @@ public class AuthenticationService {
     private final ApplicationEventPublisher eventPublisher;
     private final OrganizationRepository organizationRepository;
     private final RevokedTokenRepository revokedTokenRepository;
+    private final BootstrapGuardRepository bootstrapGuardRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+
+    @Value("${flowforge.bootstrap.enabled:false}")
+    private boolean bootstrapEnabled;
 
     @Value("${flowforge.bootstrap.secret:}")
     private String bootstrapSecret;
 
     @Transactional
     public AuthResponse bootstrapFirstAdmin(RegisterRequest request, String providedSecret) {
+        if (!bootstrapEnabled) {
+            throw new ForbiddenActionException("Bootstrap is not available.");
+        }
+        if (bootstrapSecret == null || bootstrapSecret.isBlank()) {
+            throw new ForbiddenActionException("Bootstrap is not available.");
+        }
+
+        bootstrapGuardRepository.findSingletonForUpdate()
+            .orElseThrow(() -> new ForbiddenActionException("Bootstrap is not available."));
+
         if (userRepository.countByRoles_Name(RoleName.ADMIN) > 0) {
-            throw new ConflictException("An administrator account already exists. Use invitations to add more admins.");
+            throw new ForbiddenActionException("Bootstrap is not available.");
         }
-        if (bootstrapSecret != null && !bootstrapSecret.isBlank()) {
-            byte[] expected = bootstrapSecret.trim().getBytes(StandardCharsets.UTF_8);
-            byte[] actual = (providedSecret == null ? "" : providedSecret.trim()).getBytes(StandardCharsets.UTF_8);
-            if (!MessageDigest.isEqual(expected, actual)) {
-                throw new AccessDeniedException("Invalid or missing bootstrap secret.");
-            }
+
+        byte[] expected = bootstrapSecret.trim().getBytes(StandardCharsets.UTF_8);
+        byte[] actual = (providedSecret == null ? "" : providedSecret.trim()).getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(expected, actual)) {
+            throw new ForbiddenActionException("Bootstrap is not available.");
         }
-        if (!request.password().equals(request.confirmPassword())) {
-            throw new BadRequestException("Password and confirm password do not match");
-        }
+
+        validateRegistrationRequest(request);
 
         String normalizedEmail = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -102,7 +117,7 @@ public class AuthenticationService {
         user.getRoles().add(adminRole);
 
         User savedUser = userRepository.save(user);
-        log.info("Bootstrapped first ADMIN user id={} in organization id={}", savedUser.getId(), savedOrg.getId());
+        log.info("Bootstrapped initial ADMIN for organization id={}", savedOrg.getId());
 
         NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
             .organizationId(savedOrg.getId())
@@ -122,9 +137,7 @@ public class AuthenticationService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (!request.password().equals(request.confirmPassword())) {
-            throw new BadRequestException("Password and confirm password do not match");
-        }
+        validateRegistrationRequest(request);
 
         String normalizedEmail = normalizeEmail(request.email());
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
@@ -137,9 +150,10 @@ public class AuthenticationService {
         organization.setStatus(OrganizationStatus.ACTIVE);
         Organization savedOrg = organizationRepository.save(organization);
 
-        // Self-registration always assigns REQUESTER on the server; never allow self-assigned ADMIN.
-        Role defaultRole = roleRepository.findByName(RoleName.REQUESTER)
-            .orElseThrow(() -> new IllegalStateException("Default REQUESTER role not seeded"));
+        // Self-registration creates a new workspace and assigns the creator as its initial ADMIN.
+        // Role is assigned server-side only; the request cannot supply role or organization identifiers.
+        Role adminRole = roleRepository.findByName(RoleName.ADMIN)
+            .orElseThrow(() -> new IllegalStateException("Default ADMIN role not seeded"));
 
         User user = new User();
         user.setOrganization(savedOrg);
@@ -147,11 +161,23 @@ public class AuthenticationService {
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setActive(true);
-        user.getRoles().add(defaultRole);
+        user.getRoles().add(adminRole);
 
         User savedUser = userRepository.save(user);
-        log.info("Registered new user id={} in organization id={} with role={}",
-            savedUser.getId(), savedOrg.getId(), RoleName.REQUESTER);
+        log.info("Registered new workspace owner userId={} organizationId={}", savedUser.getId(), savedOrg.getId());
+
+        NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
+            .organizationId(savedOrg.getId())
+            .actorUserId(savedUser.getId())
+            .actorName(savedUser.getFullName())
+            .actorRole("[ROLE_ADMIN]")
+            .action("ORGANIZATION_OWNER_CREATED")
+            .entityType("ORGANIZATION")
+            .entityId(savedOrg.getId().toString())
+            .entityDisplay(savedOrg.getName())
+            .outcome(AuditOutcome.SUCCESS)
+            .newState("ownerUserId=" + savedUser.getId() + ",role=ADMIN")
+            .build());
 
         CustomUserDetails principal = new CustomUserDetails(savedUser);
         return buildAuthResponse(principal, savedUser);
@@ -241,6 +267,30 @@ public class AuthenticationService {
                 .build());
         } catch (JwtException ex) {
             log.debug("Ignoring invalid token during logout: {}", ex.getMessage());
+        }
+    }
+
+    private void validateRegistrationRequest(RegisterRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Registration request is required");
+        }
+        if (request.fullName() == null || request.fullName().trim().length() < 2 || request.fullName().trim().length() > 150) {
+            throw new BadRequestException("Full name must be between 2 and 150 characters");
+        }
+        if (request.organizationName() == null || request.organizationName().trim().length() < 2 || request.organizationName().trim().length() > 150) {
+            throw new BadRequestException("Organization name must be between 2 and 150 characters");
+        }
+        if (request.email() == null || request.email().trim().isEmpty() || request.email().trim().length() > 190 || !request.email().contains("@")) {
+            throw new BadRequestException("A valid email address is required");
+        }
+        if (request.password() == null || request.confirmPassword() == null) {
+            throw new BadRequestException("Password and confirm password are required");
+        }
+        if (request.password().length() < 8 || request.password().length() > 100 || !STRONG_PASSWORD.matcher(request.password()).matches()) {
+            throw new BadRequestException("Password must be 8-100 characters and include uppercase, lowercase, and a digit");
+        }
+        if (!request.password().equals(request.confirmPassword())) {
+            throw new BadRequestException("Password and confirm password do not match");
         }
     }
 

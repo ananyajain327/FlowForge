@@ -26,7 +26,7 @@ JwtAuthenticationFilter
 
 ---
 
-## 2. Registration Flow (`POST /api/v1/auth/register`)
+## 2. Workspace Registration Flow (POST /api/v1/auth/register)
 
 - Accepts `fullName`, `email`, `password`, `confirmPassword`, and `organizationName`.
 - Normalizes email (`trim().toLowerCase()`).
@@ -34,7 +34,8 @@ JwtAuthenticationFilter
 - Enforces password match and password strength (`8–100` chars, at least one uppercase letter, one lowercase letter, and one digit).
 - Hashes passwords with **BCrypt** (`BCryptPasswordEncoder`). Plain-text passwords are never stored or logged, and `passwordHash` is never returned.
 - Creates a new isolated `Organization` with a unique URL-safe `slug`.
-- **Privilege Escalation Prevention**: Self-registration always assigns **`REQUESTER`** on the server. Users cannot register themselves as `ADMIN`, `MANAGER`, or `APPROVER` and cannot supply roles in the request DTO.
+- **Initial Workspace Admin**: Self-registration creates a new organization workspace and assigns the creator **ADMIN** on the server for that new workspace only. Users cannot supply roles, organization IDs, or admin flags in the request DTO.
+- **Existing Workspaces**: Joining an existing organization is invitation-only and preserves the invited role.
 
 ### Example Request & Response
 ```json
@@ -51,7 +52,7 @@ POST /api/v1/auth/register
 201 Created
 {
   "success": true,
-  "message": "Account registered successfully",
+  "message": "Workspace created successfully",
   "data": {
     "accessToken": "<jwt-access-token>",
     "tokenType": "Bearer",
@@ -63,7 +64,7 @@ POST /api/v1/auth/register
       "email": "ananya@example.edu",
       "organizationId": "660e8400-e29b-41d4-a716-446655440001",
       "organizationName": "Apex Institute",
-      "roles": ["REQUESTER"],
+      "roles": ["ADMIN"],
       "active": true
     }
   }
@@ -109,7 +110,8 @@ Sensitive fields (passwords, password hashes, secrets) are never placed inside t
 | `REQUESTER` | `ROLE_REQUESTER` | Submit requests, track progress, respond to change requests |
 
 ### Endpoints Implemented in Phase 3
-- `POST /api/v1/auth/register` *(Public)*
+- POST /api/v1/auth/register *(Public, creates a new workspace + initial ADMIN)*
+- POST /api/v1/auth/bootstrap-admin *(Disabled by default; controlled deployment bootstrap only when explicitly enabled with a nonblank secret)*
 - `POST /api/v1/auth/login` *(Public)*
 - `POST /api/v1/auth/logout` *(Authenticated)*
 - `GET /api/v1/users/me` *(Authenticated)*

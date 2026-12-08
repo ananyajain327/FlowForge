@@ -11,8 +11,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Optional environment-driven first-admin bootstrapper.
- * Runs only when BOOTSTRAP_ADMIN_EMAIL & BOOTSTRAP_ADMIN_PASSWORD are set and zero ADMIN users exist.
+ * Optional environment-driven controlled bootstrapper.
+ * Disabled unless explicitly enabled with a non-blank secret.
  */
 @Slf4j
 @Component
@@ -21,6 +21,9 @@ public class BootstrapAdminSeeder implements ApplicationRunner {
 
     private final UserRepository userRepository;
     private final AuthenticationService authenticationService;
+
+    @Value("${flowforge.bootstrap.enabled:false}")
+    private boolean bootstrapEnabled;
 
     @Value("${flowforge.bootstrap.admin-email:}")
     private String adminEmail;
@@ -39,6 +42,12 @@ public class BootstrapAdminSeeder implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        if (!bootstrapEnabled) {
+            return;
+        }
+        if (bootstrapSecret == null || bootstrapSecret.isBlank()) {
+            throw new IllegalStateException("flowforge.bootstrap.enabled=true requires a non-blank flowforge.bootstrap.secret");
+        }
         if (adminEmail == null || adminEmail.isBlank() || adminPassword == null || adminPassword.isBlank()) {
             return;
         }
@@ -53,6 +62,6 @@ public class BootstrapAdminSeeder implements ApplicationRunner {
             organizationName
         );
         authenticationService.bootstrapFirstAdmin(req, bootstrapSecret);
-        log.info("Seeded initial ADMIN account from environment configuration.");
+        log.info("Controlled bootstrap seeder completed.");
     }
 }
