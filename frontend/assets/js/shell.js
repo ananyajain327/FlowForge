@@ -256,6 +256,117 @@ window.FlowShell = (() => {
     bindShellEvents(onSearch);
     renderNotifications();
     refreshAuthenticatedProfile();
+    startNotificationStream();
+  }
+
+  let sseAbortController = null;
+  let sseFallbackTimer = null;
+  let sseReconnectTimer = null;
+
+  function stopNotificationStream() {
+    if (sseAbortController) {
+      sseAbortController.abort();
+      sseAbortController = null;
+    }
+    if (sseFallbackTimer) {
+      clearInterval(sseFallbackTimer);
+      sseFallbackTimer = null;
+    }
+    if (sseReconnectTimer) {
+      clearTimeout(sseReconnectTimer);
+      sseReconnectTimer = null;
+    }
+  }
+
+  function startPollingFallback() {
+    if (sseFallbackTimer) return;
+    sseFallbackTimer = setInterval(() => {
+      if (window.FlowAuth?.isAuthenticated()) {
+        renderNotifications();
+      }
+    }, 30000);
+  }
+
+  async function startNotificationStream(attempt = 0) {
+    const baseUrl = window.FlowConfig?.apiBaseUrl;
+    const token = window.FlowAuth?.getToken?.();
+    if (!baseUrl || !token || !window.FlowAuth?.isAuthenticated?.() || typeof ReadableStream === "undefined") {
+      startPollingFallback();
+      return;
+    }
+
+    stopNotificationStream();
+    sseAbortController = new AbortController();
+    const signal = sseAbortController.signal;
+
+    try {
+      const response = await fetch(`${baseUrl}/notifications/stream`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "text/event-stream"
+        },
+        signal
+      });
+
+      if (!response.ok || !response.body) {
+        throw new Error(`SSE HTTP ${response.status}`);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let buffer = "";
+      attempt = 0;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) !== -1) {
+          const rawEvent = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          handleSseFrame(rawEvent);
+        }
+      }
+      throw new Error("SSE stream closed");
+    } catch (err) {
+      if (signal.aborted) return;
+      startPollingFallback();
+      const delayMs = Math.min(30000, 2000 * Math.pow(2, Math.min(attempt, 4)));
+      sseReconnectTimer = setTimeout(() => {
+        if (window.FlowAuth?.isAuthenticated?.()) {
+          startNotificationStream(attempt + 1);
+        }
+      }, delayMs);
+    }
+  }
+
+  function handleSseFrame(rawFrame) {
+    if (!rawFrame || !rawFrame.trim()) return;
+    let eventName = "message";
+    const dataLines = [];
+    rawFrame.split(/\r?\n/).forEach((line) => {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    });
+    if (eventName !== "notification" || dataLines.length === 0) {
+      return;
+    }
+    try {
+      const payload = JSON.parse(dataLines.join("\n"));
+      renderNotifications();
+      if (payload?.title && window.FlowUI?.toast) {
+        window.FlowUI.toast(payload.title, "info");
+      }
+      window.dispatchEvent(new CustomEvent("flowforge:notification", { detail: payload }));
+    } catch {
+      renderNotifications();
+    }
   }
 
   async function refreshAuthenticatedProfile() {
@@ -327,8 +438,10 @@ window.FlowShell = (() => {
 
     document.getElementById("ff-edit-profile-btn")?.addEventListener("click", openProfileEditModal);
     document.getElementById("ff-logout-btn")?.addEventListener("click", () => {
+      stopNotificationStream();
       window.FlowAuth.logout("login.html");
     });
+    window.addEventListener("beforeunload", stopNotificationStream);
 
     document.getElementById("ff-mark-all-read")?.addEventListener("click", async (e) => {
       e.stopPropagation();

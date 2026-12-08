@@ -23,6 +23,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,6 +42,7 @@ public class NotificationService {
     private final EmailTemplateService emailTemplateService;
     private final EmailDeliveryService emailDeliveryService;
     private final UserRepository userRepository;
+    private final NotificationSseService notificationSseService;
 
     @Transactional
     public void processNotificationEvent(FlowForgeNotificationEvent event) {
@@ -85,7 +88,18 @@ public class NotificationService {
                 notification.setDeliveryStatus(NotificationDeliveryStatus.DELIVERED);
                 notification.setDedupKey(truncate(dedupKey, 160));
                 notification.setMetadataSummary(truncate(event.getMetadataSummary(), 500));
-                notificationRepository.save(notification);
+                Notification saved = notificationRepository.save(notification);
+                NotificationResponse ssePayload = NotificationResponse.from(saved);
+                if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            notificationSseService.sendNotification(recipientId, ssePayload);
+                        }
+                    });
+                } else {
+                    notificationSseService.sendNotification(recipientId, ssePayload);
+                }
             }
         }
 

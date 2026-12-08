@@ -7,12 +7,14 @@ import com.flowforge.notification.NotificationType;
 import com.flowforge.notification.dto.NotificationResponse;
 import com.flowforge.notification.dto.NotificationUnreadCountResponse;
 import com.flowforge.notification.service.NotificationService;
+import com.flowforge.notification.service.NotificationSseService;
 import com.flowforge.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Instant;
 import java.util.Map;
@@ -39,6 +42,12 @@ public class NotificationController {
     );
 
     private final NotificationService notificationService;
+    private final NotificationSseService notificationSseService;
+
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamNotifications(@AuthenticationPrincipal CustomUserDetails principal) {
+        return notificationSseService.subscribe(principal.getId());
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<Page<NotificationResponse>>> listNotifications(
