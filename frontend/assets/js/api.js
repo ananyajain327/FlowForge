@@ -319,12 +319,24 @@ window.FlowApi = (() => {
     });
   }
 
-  function listWorkflowTemplates() {
-    return request("/workflow-templates", { method: "GET" });
+  function listWorkflowTemplates(params = {}) {
+    const query = toQueryString(params);
+    return request(`/workflow-templates${query ? `?${query}` : ""}`, { method: "GET" });
   }
 
   function getWorkflowTemplate(id) {
     return request(`/workflow-templates/${encodeURIComponent(id)}`, { method: "GET" });
+  }
+
+  function createWorkflowTemplate(body) {
+    return request("/workflow-templates", {
+      method: "POST",
+      body: JSON.stringify(body)
+    });
+  }
+
+  function deleteWorkflowTemplate(id) {
+    return request(`/workflow-templates/${encodeURIComponent(id)}`, { method: "DELETE" });
   }
 
   function createWorkflowFromTemplate(templateId) {
@@ -895,6 +907,8 @@ window.FlowApi = (() => {
     rollbackWorkflowVersion,
     listWorkflowTemplates,
     getWorkflowTemplate,
+    createWorkflowTemplate,
+    deleteWorkflowTemplate,
     createWorkflowFromTemplate,
     startWorkflowInstance,
     listWorkflowInstances,

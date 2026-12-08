@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.UUID;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -20,6 +22,18 @@ import lombok.Setter;
     }
 )
 public class WorkflowTemplate extends BaseEntity {
+
+    @Column(name = "organization_id", columnDefinition = "CHAR(36)")
+    private UUID organizationId;
+
+    @Column(name = "created_by_user_id", columnDefinition = "CHAR(36)")
+    private UUID createdByUserId;
+
+    @Column(name = "is_public", nullable = false)
+    private boolean publicTemplate = true;
+
+    @Column(name = "tags", length = 500)
+    private String tags;
 
     @Column(name = "code", nullable = false, unique = true, length = 80)
     private String code;

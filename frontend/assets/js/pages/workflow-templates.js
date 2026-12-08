@@ -92,17 +92,30 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="ff-card h-100 d-flex flex-column justify-content-between p-4">
           <div>
             <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="ff-badge ff-badge-teal">${escapeHtml(tpl.category)}</span>
+              <div class="d-flex flex-wrap gap-1 align-items-center">
+                <span class="ff-badge ff-badge-teal">${escapeHtml(tpl.category)}</span>
+                ${tpl.publicTemplate === false ? '<span class="ff-badge ff-badge-warning">Org Private</span>' : ""}
+              </div>
               <span class="small text-muted">${escapeHtml(tpl.stepCount)} steps • ${escapeHtml(tpl.formFieldCount)} fields</span>
             </div>
             <h5 class="fw-bold mb-2">${escapeHtml(tpl.name)}</h5>
-            <p class="small text-secondary mb-3">${escapeHtml(tpl.description)}</p>
+            <p class="small text-secondary mb-2">${escapeHtml(tpl.description)}</p>
+            ${
+              (tpl.tags || []).length
+                ? `<div class="d-flex flex-wrap gap-1 mb-3">${tpl.tags.map((tg) => `<span class="badge bg-light text-secondary border">#${escapeHtml(tg)}</span>`).join("")}</div>`
+                : `<div class="mb-3"></div>`
+            }
           </div>
           <div class="d-flex flex-wrap gap-2 pt-3 border-top">
             <button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-tpl-preview" data-id="${escapeHtml(tpl.id)}">Preview</button>
             ${
               isAdmin
                 ? `<button type="button" class="ff-btn ff-btn-primary ff-btn-sm ff-tpl-use" data-id="${escapeHtml(tpl.id)}">Use Template</button>`
+                : ""
+            }
+            ${
+              isAdmin && tpl.publicTemplate === false
+                ? `<button type="button" class="ff-btn ff-btn-outline ff-btn-sm text-danger ff-tpl-del" data-id="${escapeHtml(tpl.id)}">Delete</button>`
                 : ""
             }
           </div>
@@ -132,18 +145,54 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       });
     });
+    grid.querySelectorAll(".ff-tpl-del").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        window.FlowUI.confirmAction({
+          title: "Delete Organization Template?",
+          message: "This removes the private template from your organization marketplace.",
+          confirmLabel: "Delete",
+          confirmClass: "ff-btn-danger",
+          onConfirm: async (modal) => {
+            modal.hide();
+            try {
+              await window.FlowApi.deleteWorkflowTemplate(btn.dataset.id);
+              window.FlowUI.toast("Template deleted.", "success");
+              await loadTemplates();
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Could not delete template.", "danger");
+            }
+          }
+        });
+      });
+    });
+  }
+
+  async function loadTemplates() {
+    showAlert("");
+    const params = {
+      search: (document.getElementById("ff-tpl-search")?.value || "").trim(),
+      category: document.getElementById("ff-tpl-category")?.value || "",
+      tag: (document.getElementById("ff-tpl-tag")?.value || "").trim(),
+      orgOnly: document.getElementById("ff-tpl-org-only")?.checked ? "true" : "false"
+    };
+    const res = await window.FlowApi.listWorkflowTemplates(params);
+    renderTemplates(res.data || []);
   }
 
   async function initPage() {
     showAlert("");
     try {
-      const [meRes, tplRes] = await Promise.all([
-        window.FlowApi.getCurrentUser(),
-        window.FlowApi.listWorkflowTemplates()
-      ]);
+      const meRes = await window.FlowApi.getCurrentUser();
       window.FlowAuth.setUser(meRes.data);
       isAdmin = Boolean(meRes.data?.roles?.includes("ADMIN"));
-      renderTemplates(tplRes.data || []);
+      await loadTemplates();
+
+      document.getElementById("ff-tpl-filter-btn")?.addEventListener("click", () => loadTemplates());
+      document.getElementById("ff-tpl-category")?.addEventListener("change", () => loadTemplates());
+      document.getElementById("ff-tpl-org-only")?.addEventListener("change", () => loadTemplates());
+      document.getElementById("ff-tpl-search")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") loadTemplates();
+      });
     } catch (err) {
       showAlert(err.message || "Failed to load workflow templates.");
     }

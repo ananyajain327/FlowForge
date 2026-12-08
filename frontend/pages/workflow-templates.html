@@ -29,6 +29,40 @@
 
         <div id="ff-tpl-alert" class="alert alert-danger d-none" role="alert"></div>
 
+        <!-- Marketplace Filters -->
+        <div class="ff-card mb-4">
+          <div class="ff-card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label class="ff-form-label" for="ff-tpl-search">Search Templates</label>
+                <input type="text" id="ff-tpl-search" class="form-control ff-form-control" placeholder="Search name, description, or tag...">
+              </div>
+              <div class="col-md-3">
+                <label class="ff-form-label" for="ff-tpl-category">Category</label>
+                <select id="ff-tpl-category" class="form-select ff-form-control">
+                  <option value="">All Categories</option>
+                  <option value="HR">HR</option>
+                  <option value="Finance">Finance</option>
+                  <option value="IT">IT</option>
+                  <option value="Administration">Administration</option>
+                  <option value="Education">Education</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label class="ff-form-label" for="ff-tpl-tag">Tag</label>
+                <input type="text" id="ff-tpl-tag" class="form-control ff-form-control" placeholder="e.g. leave, budget">
+              </div>
+              <div class="col-md-2 d-flex align-items-center justify-content-between gap-2">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="ff-tpl-org-only">
+                  <label class="form-check-label small" for="ff-tpl-org-only">Org Private</label>
+                </div>
+                <button type="button" class="ff-btn ff-btn-outline ff-btn-sm" id="ff-tpl-filter-btn">Filter</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="row g-3" id="ff-tpl-grid">
           <div class="col-md-6 col-xl-4">
             <div class="ff-card p-4"><div class="ff-skeleton" style="height: 140px;"></div></div>
