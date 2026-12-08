@@ -65,6 +65,12 @@ public class EmailDeliveryJob extends BaseEntity {
     @Column(name = "dedup_key", length = 160)
     private String dedupKey;
 
+    @Column(name = "claim_token", length = 36)
+    private String claimToken;
+
+    @Column(name = "processing_started_at")
+    private Instant processingStartedAt;
+
     @Column(name = "sent_at")
     private Instant sentAt;
 }

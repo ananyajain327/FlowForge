@@ -17,4 +17,6 @@ public class MailProperties {
     private long retryDelaySeconds = 60;
     private boolean schedulerEnabled = true;
     private long pollIntervalMs = 30000;
+    private int claimBatchSize = 25;
+    private long processingTimeoutSeconds = 300;
 }

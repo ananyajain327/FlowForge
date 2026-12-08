@@ -19,7 +19,10 @@ import com.flowforge.notification.email.EmailDeliveryService;
 import com.flowforge.notification.email.MailProperties;
 import com.flowforge.notification.entity.EmailDeliveryJob;
 import com.flowforge.notification.repository.EmailDeliveryJobRepository;
+import com.flowforge.notification.repository.NotificationOutboxEventRepository;
 import com.flowforge.notification.repository.NotificationRepository;
+import com.flowforge.notification.service.NotificationOutboxStore;
+import com.flowforge.notification.service.NotificationService;
 import com.flowforge.notification.service.NotificationService;
 import com.flowforge.organization.Organization;
 import com.flowforge.organization.OrganizationRepository;
@@ -108,6 +111,8 @@ class Phase10NotificationAndAuditIntegrationTest {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private NotificationRepository notificationRepository;
     @Autowired private NotificationService notificationService;
+    @Autowired private NotificationOutboxEventRepository notificationOutboxRepository;
+    @Autowired private NotificationOutboxStore notificationOutboxStore;
     @Autowired private EmailDeliveryJobRepository emailJobRepository;
     @Autowired private EmailDeliveryService emailDeliveryService;
     @Autowired private MailProperties mailProperties;
@@ -197,6 +202,7 @@ class Phase10NotificationAndAuditIntegrationTest {
             .andReturn();
         UUID requestId = extractId(submitRes);
 
+        drainNotificationOutbox();
         // Approver receives TASK_ASSIGNED notification & unread count >= 1
         mockMvc.perform(get("/api/v1/notifications/unread-count")
                 .header("Authorization", "Bearer " + approverToken))
@@ -219,6 +225,7 @@ class Phase10NotificationAndAuditIntegrationTest {
 
         slaMonitoringService.runMonitoringCycle();
 
+        drainNotificationOutbox();
         // Manager received ESCALATION notification
         mockMvc.perform(get("/api/v1/notifications")
                 .param("type", "ESCALATION")
@@ -233,12 +240,14 @@ class Phase10NotificationAndAuditIntegrationTest {
                 .content(toJson(new ApproveTaskRequest("Approved for engineering", false))))
             .andExpect(status().isOk());
 
+        drainNotificationOutbox();
         mockMvc.perform(get("/api/v1/notifications")
                 .param("type", "REQUEST_APPROVED")
                 .header("Authorization", "Bearer " + requesterToken))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.totalElements").value(nnGte(1)));
 
+        drainNotificationOutbox();
         // Verify email delivery jobs were queued cleanly via EmailTemplateService
         assertTrue(emailJobRepository.count() >= 1);
 
@@ -403,6 +412,41 @@ class Phase10NotificationAndAuditIntegrationTest {
     }
 
     @Test
+    void zeroDelayRetryRemainsImmediatelyDueWithoutTimestampRoundingDrift() {
+        emailJobRepository.deleteAll();
+        emailJobRepository.flush();
+
+        mailProperties.setEnabled(true);
+        mailProperties.setMaxRetries(5);
+        mailProperties.setRetryDelaySeconds(0);
+
+        EmailDeliveryJob job = emailDeliveryService.enqueueEmail(
+            org.getId(), requester.getId(), requester.getEmail(),
+            "TASK_ASSIGNED", "Zero Delay Retry", "<p>Hi</p>", "Hi", "email-zero-delay-1"
+        );
+        assertNotNull(job);
+        emailJobRepository.flush();
+
+        MimeMessage mime = Objects.requireNonNull(mock(MimeMessage.class));
+        when(javaMailSender.createMimeMessage()).thenReturn(mime);
+        doThrow(new MailSendException("SMTP transient")).when(javaMailSender).send(mime);
+
+        for (int attempt = 1; attempt <= 4; attempt++) {
+            assertEquals(1, emailDeliveryService.processPendingJobs());
+            EmailDeliveryJob updated = emailJobRepository.findById(NullSafe.uuid(job.getId())).orElseThrow();
+            assertEquals(EmailDeliveryStatus.RETRYING, updated.getStatus());
+            assertEquals(attempt, updated.getRetryCount());
+            assertNotNull(updated.getNextRetryAt());
+            assertEquals(0, updated.getNextRetryAt().getNano());
+        }
+
+        assertEquals(1, emailDeliveryService.processPendingJobs());
+        EmailDeliveryJob failed = emailJobRepository.findById(NullSafe.uuid(job.getId())).orElseThrow();
+        assertEquals(EmailDeliveryStatus.FAILED, failed.getStatus());
+        assertEquals(5, failed.getRetryCount());
+    }
+
+    @Test
     void auditSecurityCsvInjectionProtectionAndTenantIsolation() throws Exception {
         // Non-admin cannot access audit logs
         mockMvc.perform(get("/api/v1/audit-logs")
@@ -457,6 +501,38 @@ class Phase10NotificationAndAuditIntegrationTest {
     }
 
     @Test
+    void auditHashChainRemainsVerifiableWithSecondPrecisionTimestamps() {
+        // MySQL persists audit_logs.created_at as TIMESTAMP (second precision). The hash is
+        // computed over created_at, so the value that is hashed must already be second-precision;
+        // otherwise verify-integrity reports a false tamper after a DB round-trip.
+        auditService.record(FlowForgeAuditEvent.builder()
+            .organizationId(org.getId())
+            .actorUserId(admin.getId())
+            .actorName("Precision Admin")
+            .actorRole("[ADMIN]")
+            .action("PRECISION_CHECK_1")
+            .entityType("SYSTEM")
+            .outcome(AuditOutcome.SUCCESS)
+            .build());
+        auditService.record(FlowForgeAuditEvent.builder()
+            .organizationId(org.getId())
+            .actorUserId(admin.getId())
+            .actorName("Precision Admin")
+            .actorRole("[ADMIN]")
+            .action("PRECISION_CHECK_2")
+            .entityType("SYSTEM")
+            .outcome(AuditOutcome.SUCCESS)
+            .build());
+
+        List<AuditLog> entries = auditLogRepository.findByOrganizationIdOrderBySequenceNumberAsc(org.getId());
+        assertTrue(entries.size() >= 2);
+        entries.forEach(e -> assertEquals(0, e.getCreatedAt().getNano(),
+            "audit created_at must be second-precision so the hash chain stays verifiable across DB round-trips"));
+        assertTrue(auditService.verifyChain(org.getId()).valid(),
+            "hash chain must verify when created_at is stored at second precision");
+    }
+
+    @Test
     void rejectFlowCreatesNotificationAndAudit() throws Exception {
         UUID workflowId = createAndPublishApprovalWorkflow();
         mockMvc.perform(post("/api/v1/requests")
@@ -480,6 +556,7 @@ class Phase10NotificationAndAuditIntegrationTest {
                 .content(toJson(new RejectTaskRequest("Budget exceeded", "Over cap", false))))
             .andExpect(status().isOk());
 
+        drainNotificationOutbox();
         mockMvc.perform(get("/api/v1/notifications")
                 .param("type", "REQUEST_REJECTED")
                 .header("Authorization", "Bearer " + requesterToken))
@@ -487,6 +564,39 @@ class Phase10NotificationAndAuditIntegrationTest {
             .andExpect(jsonPath("$.data.totalElements").value(nnGte(1)));
     }
 
+
+    private void drainNotificationOutbox() {
+        var allowedRecipients = java.util.Set.of(admin.getId(), requester.getId(), approver.getId(), manager.getId(), otherOrgAdmin.getId());
+        notificationOutboxRepository.findAll().stream()
+            .filter(e -> e.getStatus() == com.flowforge.notification.NotificationOutboxStatus.PENDING)
+            .filter(e -> e.getRecipientUserId() != null && allowedRecipients.contains(e.getRecipientUserId()))
+            .forEach(e -> {
+                var payload = notificationOutboxStore.readPayload(e.getPayloadJson());
+                notificationService.processNotificationEvent(com.flowforge.common.event.FlowForgeNotificationEvent.builder()
+                    .organizationId(payload.organizationId())
+                    .recipientUserId(payload.recipientUserId())
+                    .recipientEmail(payload.recipientEmail())
+                    .recipientName(payload.recipientName())
+                    .type(payload.type())
+                    .priority(payload.priority())
+                    .title(payload.title())
+                    .message(payload.message())
+                    .relatedRequestId(payload.relatedRequestId())
+                    .relatedTaskId(payload.relatedTaskId())
+                    .relatedWorkflowId(payload.relatedWorkflowId())
+                    .actionUrl(payload.actionUrl())
+                    .dedupKey(payload.dedupKey())
+                    .metadataSummary(payload.metadataSummary())
+                    .emailTemplate(payload.emailTemplate())
+                    .emailSubject(payload.emailSubject())
+                    .critical(payload.critical())
+                    .sendEmail(payload.sendEmail())
+                    .build());
+                e.setStatus(com.flowforge.notification.NotificationOutboxStatus.PROCESSED);
+                e.setProcessedAt(java.time.Instant.now());
+                notificationOutboxRepository.save(e);
+            });
+    }
     private UUID createAndPublishApprovalWorkflow() throws Exception {
         WorkflowRequest wfReq = new WorkflowRequest(
             "Phase10 Approval " + UUID.randomUUID().toString().substring(0, 5),
