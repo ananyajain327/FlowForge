@@ -85,6 +85,19 @@ window.FlowApi = (() => {
     });
   }
 
+  function bootstrapAdmin(body, bootstrapSecret) {
+    const headers = {};
+    if (bootstrapSecret && bootstrapSecret.trim()) {
+      headers["X-Bootstrap-Secret"] = bootstrapSecret.trim();
+    }
+    return request("/auth/bootstrap-admin", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      skipAuth: true
+    });
+  }
+
   function login(body) {
     return request("/auth/login", {
       method: "POST",
@@ -839,6 +852,7 @@ window.FlowApi = (() => {
     request,
     checkHealth,
     register,
+    bootstrapAdmin,
     login,
     logout,
     getCurrentUser,

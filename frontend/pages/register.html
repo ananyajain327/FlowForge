@@ -80,10 +80,26 @@
           </div>
 
           <div class="col-12">
+            <label for="reg-account-mode" class="ff-form-label">Setup Mode / Role</label>
+            <select id="reg-account-mode" class="form-select ff-form-control">
+              <option value="requester">New Workspace Member (Requester)</option>
+              <option value="bootstrap-admin">First-Time System Admin (Fresh Server Only)</option>
+            </select>
+            <div class="small text-muted mt-1" id="reg-mode-hint">
+              Public sign-up creates a <strong>Requester</strong> account. Approvers, Managers, and additional Admins are assigned by an Admin via <strong>Invitations</strong> or <strong>Users</strong>.
+            </div>
+          </div>
+
+          <div class="col-12 d-none" id="reg-bootstrap-secret-wrap">
+            <label for="reg-bootstrap-secret" class="ff-form-label">Bootstrap Secret <span class="text-muted fw-normal">(Optional if not set on server)</span></label>
+            <input type="password" id="reg-bootstrap-secret" class="form-control ff-form-control" placeholder="Enter X-Bootstrap-Secret if configured">
+          </div>
+
+          <div class="col-12">
             <div class="form-check">
               <input class="form-check-input" type="checkbox" id="reg-terms" required>
               <label class="form-check-label small text-secondary" for="reg-terms">
-                I understand this creates a new workspace and I will be its initial administrator.
+                I confirm the details above and want to create this FlowForge workspace account.
               </label>
               <div class="invalid-feedback">Please confirm to continue.</div>
             </div>

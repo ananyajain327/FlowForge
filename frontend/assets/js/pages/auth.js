@@ -99,6 +99,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const registerForm = document.getElementById("ff-register-form");
   if (registerForm) {
+    const modeSelect = document.getElementById("reg-account-mode");
+    const secretWrap = document.getElementById("reg-bootstrap-secret-wrap");
+    const modeHint = document.getElementById("reg-mode-hint");
+    modeSelect?.addEventListener("change", () => {
+      const isBootstrap = modeSelect.value === "bootstrap-admin";
+      secretWrap?.classList.toggle("d-none", !isBootstrap);
+      if (modeHint) {
+        modeHint.innerHTML = isBootstrap
+          ? "Initializes the very first <strong>ADMIN</strong> account on a fresh server (only works when zero admins exist)."
+          : "Public sign-up creates a <strong>Requester</strong> account. Approvers, Managers, and additional Admins are assigned by an Admin via <strong>Invitations</strong> or <strong>Users</strong>.";
+      }
+    });
+
     registerForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       showInlineAlert("ff-auth-error", "");
@@ -133,13 +146,22 @@ document.addEventListener("DOMContentLoaded", () => {
         confirmPassword: confirmInput.value
       };
 
+      const isBootstrap = document.getElementById("reg-account-mode")?.value === "bootstrap-admin";
+      const bootstrapSecret = document.getElementById("reg-bootstrap-secret")?.value || "";
       const submitBtn = document.getElementById("ff-register-submit");
-      window.FlowUI.setButtonLoading(submitBtn, true, "Creating account...");
+      window.FlowUI.setButtonLoading(submitBtn, true, isBootstrap ? "Bootstrapping admin..." : "Creating account...");
 
       try {
-        const res = await window.FlowApi.register(payload);
+        const res = isBootstrap
+          ? await window.FlowApi.bootstrapAdmin(payload, bootstrapSecret)
+          : await window.FlowApi.register(payload);
         window.FlowAuth.saveSession(res.data, false);
-        window.FlowUI.toast("Workspace created. You are the initial administrator.", "success");
+        window.FlowUI.toast(
+          isBootstrap
+            ? "Workspace bootstrapped! Signed in as initial ADMIN."
+            : "Workspace created! Signed in with REQUESTER role.",
+          "success"
+        );
         window.location.href = "dashboard.html";
       } catch (err) {
         const fieldMsg = err.fieldErrors
