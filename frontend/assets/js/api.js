@@ -436,6 +436,56 @@ window.FlowApi = (() => {
     });
   }
 
+  // Document Attachments (Phase 16E)
+  function listRequestAttachments(requestId) {
+    return request(`/requests/${encodeURIComponent(requestId)}/attachments`, { method: "GET" });
+  }
+
+  async function uploadRequestAttachment(requestId, file) {
+    const baseUrl = window.FlowConfig?.apiBaseUrl;
+    const token = window.FlowAuth?.getToken?.();
+    const formData = new FormData();
+    formData.append("file", file);
+    const res = await fetch(`${baseUrl}/requests/${encodeURIComponent(requestId)}/attachments`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new ApiError(payload?.message || `Upload failed (${res.status})`, res.status, payload?.errorCode);
+    }
+    return payload;
+  }
+
+  async function downloadRequestAttachment(requestId, attachmentId, filename) {
+    const baseUrl = window.FlowConfig?.apiBaseUrl;
+    const token = window.FlowAuth?.getToken?.();
+    const res = await fetch(
+      `${baseUrl}/requests/${encodeURIComponent(requestId)}/attachments/${encodeURIComponent(attachmentId)}/download`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+    );
+    if (!res.ok) {
+      throw new ApiError(`Download failed (${res.status})`, res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename || "attachment";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function deleteRequestAttachment(requestId, attachmentId) {
+    return request(
+      `/requests/${encodeURIComponent(requestId)}/attachments/${encodeURIComponent(attachmentId)}`,
+      { method: "DELETE" }
+    );
+  }
+
   // Tasks & Inbox (Phase 7)
   function getMyTaskInbox(params = {}) {
     return request(`/tasks/my-inbox${buildQueryString(params)}`, { method: "GET" });
@@ -927,6 +977,10 @@ window.FlowApi = (() => {
     cancelRequest,
     addRequestComment,
     updateRequestComment,
+    listRequestAttachments,
+    uploadRequestAttachment,
+    downloadRequestAttachment,
+    deleteRequestAttachment,
     getMyTaskInbox,
     listTasks,
     getTaskStats,

@@ -134,7 +134,7 @@
         </div>
 
         <!-- Approval History & Revisions (Phase 8) -->
-        <div class="row g-3">
+        <div class="row g-3 mb-4">
           <div class="col-lg-6">
             <div class="ff-card h-100">
               <div class="ff-card-header">
@@ -154,6 +154,30 @@
               </div>
               <div class="ff-card-body" id="ff-req-revisions-host">
                 <div class="small text-muted">No revisions recorded yet.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Document Attachments (Phase 16E) -->
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="ff-card">
+              <div class="ff-card-header">
+                <h3 class="ff-card-title">Document Attachments</h3>
+                <span class="small text-muted" id="ff-req-att-count">0 files</span>
+              </div>
+              <div class="ff-card-body">
+                <div id="ff-req-att-host" class="mb-3">
+                  <div class="small text-muted">No attachments uploaded yet.</div>
+                </div>
+                <form id="ff-req-att-form" class="d-none">
+                  <div class="input-group input-group-sm">
+                    <input type="file" id="ff-req-att-input" class="form-control ff-form-control" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx" required>
+                    <button type="submit" class="ff-btn ff-btn-primary">Upload</button>
+                  </div>
+                  <div class="form-text">Max 10 MB • PDF, Office docs, CSV/TXT, PNG/JPG/WEBP</div>
+                </form>
               </div>
             </div>
           </div>

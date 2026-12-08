@@ -152,6 +152,89 @@ document.addEventListener("DOMContentLoaded", () => {
       .join("");
   }
 
+  function formatBytes(bytes) {
+    if (!bytes && bytes !== 0) return "";
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  async function renderAttachments(requestId) {
+    const host = document.getElementById("ff-req-att-host");
+    const countEl = document.getElementById("ff-req-att-count");
+    const form = document.getElementById("ff-req-att-form");
+    if (!host) return;
+    if (form) form.classList.remove("d-none");
+
+    try {
+      const res = await window.FlowApi.listRequestAttachments(requestId);
+      const list = res?.data || [];
+      if (countEl) countEl.textContent = `${list.length} file(s)`;
+      if (list.length === 0) {
+        host.innerHTML = `<div class="small text-muted">No attachments uploaded yet.</div>`;
+      } else {
+        const currentUserId = window.FlowAuth?.getUser()?.id;
+        host.innerHTML = list.map((att) => `
+          <div class="p-2 mb-2 border rounded bg-light d-flex justify-content-between align-items-center gap-2">
+            <div class="text-truncate">
+              <div class="fw-semibold small text-truncate">${escapeHtml(att.originalFilename)}</div>
+              <div class="text-muted" style="font-size: 0.74rem;">
+                ${escapeHtml(formatBytes(att.fileSize))} • ${escapeHtml(att.uploadedByName)} • ${escapeHtml(formatDate(att.createdAt))}
+              </div>
+            </div>
+            <div class="d-flex gap-1 flex-shrink-0">
+              <button type="button" class="ff-btn ff-btn-outline ff-btn-sm ff-att-download" data-att-id="${escapeHtml(att.id)}" data-att-name="${escapeHtml(att.originalFilename)}">Download</button>
+              ${(currentUserId === att.uploadedById || window.FlowAuth?.hasRole?.("ADMIN") || window.FlowAuth?.hasRole?.("MANAGER"))
+                ? `<button type="button" class="ff-btn ff-btn-outline ff-btn-sm text-danger ff-att-delete" data-att-id="${escapeHtml(att.id)}">Delete</button>`
+                : ""}
+            </div>
+          </div>
+        `).join("");
+
+        host.querySelectorAll(".ff-att-download").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              await window.FlowApi.downloadRequestAttachment(requestId, btn.dataset.attId, btn.dataset.attName);
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Failed to download attachment.", "danger");
+            }
+          });
+        });
+
+        host.querySelectorAll(".ff-att-delete").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            try {
+              await window.FlowApi.deleteRequestAttachment(requestId, btn.dataset.attId);
+              window.FlowUI.toast("Attachment deleted.", "success");
+              await renderAttachments(requestId);
+            } catch (err) {
+              window.FlowUI.toast(err.message || "Failed to delete attachment.", "danger");
+            }
+          });
+        });
+      }
+    } catch {
+      host.innerHTML = `<div class="small text-muted">Unable to load attachments.</div>`;
+    }
+
+    if (form) {
+      form.onsubmit = async (e) => {
+        e.preventDefault();
+        const input = document.getElementById("ff-req-att-input");
+        const file = input?.files?.[0];
+        if (!file) return;
+        try {
+          await window.FlowApi.uploadRequestAttachment(requestId, file);
+          input.value = "";
+          window.FlowUI.toast("Attachment uploaded.", "success");
+          await renderAttachments(requestId);
+        } catch (err) {
+          window.FlowUI.toast(err.message || "Failed to upload attachment.", "danger");
+        }
+      };
+    }
+  }
+
   async function loadRequestMode(id) {
     const [res, appHistRes, revRes] = await Promise.all([
       window.FlowApi.getRequest(id),
@@ -337,6 +420,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       };
     }
+
+    await renderAttachments(req.id);
   }
 
   async function loadInstanceMode(id) {
