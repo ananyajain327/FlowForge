@@ -23,6 +23,7 @@ import com.flowforge.task.TaskType;
 import com.flowforge.task.dto.AssignTaskRequest;
 import com.flowforge.task.dto.TaskAssignmentDto;
 import com.flowforge.task.dto.TaskDetailResponse;
+import com.flowforge.task.dto.TaskDelegationCandidateResponse;
 import com.flowforge.task.dto.TaskStatsResponse;
 import com.flowforge.task.dto.TaskSummaryResponse;
 import com.flowforge.task.dto.UpdateTaskStatusRequest;
@@ -340,6 +341,37 @@ public class TaskService {
             pageable
         );
         return PageResponse.from(result.map(this::toSummary));
+    }
+
+    @Transactional(readOnly = true)
+    public List<TaskDelegationCandidateResponse> listDelegationCandidates(CustomUserDetails principal, UUID taskId) {
+        WorkflowTask task = loadAuthorizedTask(principal, taskId);
+        if (task.getTaskType() != TaskType.APPROVAL) {
+            throw new BadRequestException("Delegation candidates are only available for approval tasks");
+        }
+        if (!OPEN_STATUSES.contains(task.getStatus())) {
+            throw new BadRequestException("Only open approval tasks can be delegated");
+        }
+        if (!task.getWorkflowStep().isAllowReassignment()) {
+            throw new BadRequestException("Delegation is not permitted for this workflow step");
+        }
+
+        boolean isAssignee = task.getAssignedUser() != null && task.getAssignedUser().getId().equals(principal.getId());
+        boolean isEligible = isEligibleForUnassignedTask(principal, task);
+        if (!isAssignee && !isAdminOrManager(principal) && !isEligible) {
+            throw new AccessDeniedException("You do not have permission to view delegation candidates for this task");
+        }
+
+        UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        RoleName requiredRole = task.getAssignedRole() != null
+            ? task.getAssignedRole().getName()
+            : (task.getWorkflowStep().getAssigneeRole() != null
+                ? task.getWorkflowStep().getAssigneeRole().getName()
+                : RoleName.ADMIN);
+        UUID deptId = task.getAssignedDepartment() != null ? task.getAssignedDepartment().getId() : null;
+        return userRepository.findActiveDelegationCandidates(orgId, requiredRole, deptId, principal.getId()).stream()
+            .map(u -> new TaskDelegationCandidateResponse(u.getId(), u.getFullName(), u.getEmail()))
+            .toList();
     }
 
     @Transactional(readOnly = true)

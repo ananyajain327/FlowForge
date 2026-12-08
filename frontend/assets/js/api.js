@@ -435,6 +435,10 @@ window.FlowApi = (() => {
     });
   }
 
+  function listTaskDelegationCandidates(id) {
+    return request(`/tasks/${encodeURIComponent(id)}/delegation-candidates`, { method: "GET" });
+  }
+
   function updateTaskStatus(id, body) {
     return request(`/tasks/${encodeURIComponent(id)}/status`, {
       method: "PATCH",
@@ -900,6 +904,7 @@ window.FlowApi = (() => {
     getTaskStats,
     getTask,
     assignTask,
+    listTaskDelegationCandidates,
     updateTaskStatus,
     getTaskHistory,
     addTaskComment,

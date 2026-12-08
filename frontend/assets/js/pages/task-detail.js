@@ -404,8 +404,12 @@ document.addEventListener("DOMContentLoaded", () => {
       if (delegateBtn) {
         delegateBtn.onclick = async () => {
           try {
-            const usersRes = await window.FlowApi.listUsers({ active: true, page: 0, size: 50 });
-            const users = (usersRes.data?.items || []).filter((u) => !currentUser || u.id !== currentUser.id);
+            const usersRes = await window.FlowApi.listTaskDelegationCandidates(t.id);
+            const users = usersRes.data || [];
+            if (users.length === 0) {
+              window.FlowUI.toast("No eligible active delegation targets are available for this task.", "warning");
+              return;
+            }
             const options = users
               .map((u) => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.fullName)} (${escapeHtml(u.email)})</option>`)
               .join("");
@@ -416,6 +420,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 <div class="mb-3">
                   <label for="ff-del-user" class="ff-form-label">Delegate To</label>
                   <select id="ff-del-user" class="form-select ff-form-select">${options}</select>
+                  <div class="form-text">Only active users eligible for this task's role/department scope are shown.</div>
                 </div>
                 <div class="mb-0">
                   <label for="ff-del-reason" class="ff-form-label">Reason (Optional)</label>
@@ -437,7 +442,7 @@ document.addEventListener("DOMContentLoaded", () => {
               }
             });
           } catch (err) {
-            window.FlowUI.toast(err.message || "Could not load users.", "danger");
+            window.FlowUI.toast(err.message || "Could not load delegation candidates.", "danger");
           }
         };
       }

@@ -2,6 +2,13 @@
  * FlowForge SLA Monitor, Overdue Tasks & Policy Management Page (Phase 9)
  */
 document.addEventListener("DOMContentLoaded", () => {
+  const currentUser = window.FlowAuth?.getUser() || null;
+  const roles = currentUser?.roles || [];
+  if (!roles.includes("ADMIN") && !roles.includes("MANAGER")) {
+    window.location.replace("dashboard.html");
+    return;
+  }
+
   window.FlowShell.init({
     activeId: "sla",
     pageTitle: "SLA Monitor"

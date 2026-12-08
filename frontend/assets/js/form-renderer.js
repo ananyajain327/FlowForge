@@ -86,8 +86,8 @@ window.FlowFormRenderer = (() => {
 
           case "FILE":
             controlHtml = `
-              <input type="file" id="${inputId}" name="${escapeHtml(field.fieldKey)}" class="form-control ff-form-control" ${previewMode ? "disabled" : ""} ${requiredAttr}>
-              <div class="small text-muted mt-1">${previewMode ? "File upload configuration preview (storage attaches in Phase 7)." : "Attach supporting document."}</div>
+              <input type="file" id="${inputId}" name="${escapeHtml(field.fieldKey)}" class="form-control ff-form-control" disabled>
+              <div class="small text-warning mt-1">File upload is not supported in this version. ${requiredAttr ? "This field cannot be completed here; use a text/link field workflow instead." : "Use a text/link field instead."}</div>
             `;
             break;
 

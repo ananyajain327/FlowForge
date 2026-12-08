@@ -174,4 +174,25 @@ public interface UserRepository extends JpaRepository<User, UUID> {
         @Param("organizationId") UUID organizationId,
         @Param("roleName") RoleName roleName
     );
+
+    @Query("""
+        SELECT DISTINCT u FROM User u
+        LEFT JOIN u.department d
+        WHERE u.organization.id = :organizationId
+          AND u.active = true
+          AND (:excludeUserId IS NULL OR u.id <> :excludeUserId)
+          AND (:departmentId IS NULL OR d.id = :departmentId)
+          AND (:requiredRole IS NULL OR EXISTS (
+                SELECT 1 FROM User ru JOIN ru.roles rr
+                WHERE ru.id = u.id AND (rr.name = :requiredRole OR rr.name = com.flowforge.user.RoleName.ADMIN)
+          ))
+        ORDER BY u.fullName ASC
+        """)
+    List<User> findActiveDelegationCandidates(
+        @Param("organizationId") UUID organizationId,
+        @Param("requiredRole") RoleName requiredRole,
+        @Param("departmentId") UUID departmentId,
+        @Param("excludeUserId") UUID excludeUserId
+    );
 }
+

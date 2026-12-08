@@ -11,6 +11,7 @@ import com.flowforge.task.TaskPriority;
 import com.flowforge.task.TaskStatus;
 import com.flowforge.task.dto.AssignTaskRequest;
 import com.flowforge.task.dto.TaskDetailResponse;
+import com.flowforge.task.dto.TaskDelegationCandidateResponse;
 import com.flowforge.task.dto.TaskStatsResponse;
 import com.flowforge.task.dto.TaskSummaryResponse;
 import com.flowforge.task.dto.UpdateTaskStatusRequest;
@@ -136,6 +137,18 @@ public class TaskController {
         );
     }
 
+    @GetMapping("/{id}/delegation-candidates")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'APPROVER', 'REQUESTER')")
+    @Operation(summary = "List safe eligible delegation targets for an actionable approval task")
+    public ResponseEntity<ApiResponse<List<TaskDelegationCandidateResponse>>> listDelegationCandidates(
+        @PathVariable UUID id,
+        @AuthenticationPrincipal CustomUserDetails principal
+    ) {
+        return ResponseEntity.ok(
+            ApiResponse.ok("Delegation candidates fetched successfully", taskService.listDelegationCandidates(principal, id))
+        );
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'APPROVER', 'REQUESTER')")
     @Operation(summary = "Update task status (PENDING / IN_PROGRESS)")
@@ -188,3 +201,5 @@ public class TaskController {
         );
     }
 }
+
+

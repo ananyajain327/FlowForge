@@ -126,8 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const checked = containerEl.querySelector(`input[name="${CSS.escape(key)}"]:checked`);
         formData[key] = checked ? checked.value : null;
       } else if (field.fieldType === "FILE") {
-        const input = containerEl.querySelector(`input[name="${CSS.escape(key)}"]`);
-        formData[key] = input?.files?.[0]?.name || null;
+        formData[key] = null;
       } else {
         const input = containerEl.querySelector(`[name="${CSS.escape(key)}"]`);
         const raw = input ? input.value : "";

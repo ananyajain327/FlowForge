@@ -96,18 +96,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  const forgotLink = document.getElementById("ff-forgot-password-link");
-  if (forgotLink) {
-    forgotLink.addEventListener("click", (e) => {
-      e.preventDefault();
-      window.FlowUI.openModal({
-        title: "Password Reset (Planned — Phase 10)",
-        bodyHtml: `
-          <p class="text-secondary small mb-0">Email-based password reset tokens will be added when Spring Mail is configured in Phase 10. Contact your organization administrator if you need account assistance.</p>
-        `
-      });
-    });
-  }
 
   const registerForm = document.getElementById("ff-register-form");
   if (registerForm) {

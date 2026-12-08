@@ -30,7 +30,7 @@ window.FlowShell = (() => {
         { id: "workflow-templates", label: "Templates", href: "workflow-templates.html", icon: "copy" },
         { id: "requests", label: "My Requests", href: "my-requests.html", icon: "file-text" },
         { id: "tasks", label: "Task Inbox", href: "tasks.html", icon: "check-square" },
-        { id: "sla", label: "SLA Monitor", href: "sla.html", icon: "clock" }
+        { id: "sla", label: "SLA Monitor", href: "sla.html", icon: "clock", roles: ["ADMIN", "MANAGER"] }
       ]
     },
     {
@@ -359,7 +359,7 @@ window.FlowShell = (() => {
       });
       searchInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && typeof onSearch !== "function") {
-          window.FlowUI.toast("Global search connects to the backend API in Phase 7.", "info");
+          window.FlowUI.toast("Search filters the current page when available. Cross-page global search is not enabled yet.", "info");
         }
       });
     }
