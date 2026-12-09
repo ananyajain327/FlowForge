@@ -1,7 +1,7 @@
 # FlowForge â€” Complete Independent Audit
 
 > **Audit type:** Read-only, full-stack (code + live application) due-diligence and portfolio review
-> **Date:** 2026-12-03
+> **Date:** 2026-12-03 (live URLs re-verified 2026-12-04)
 > **Repository:** `https://github.com/ananyajain327/FlowForge.git`
 > **Commit audited:** `4c21dfa` â€” *Phase 16A: Advanced Workflow Versioning (compare and rollback)* (branch `main`)
 > **Working tree:** 4 pre-existing uncommitted modifications (not authored or changed by this audit)
@@ -13,7 +13,11 @@
 
 | Item | Detail |
 |---|---|
-| Runtime verified against | Backend `http://127.0.0.1:8080` (running under `test` profile, H2 in-memory `flowforge_test`), Frontend `http://127.0.0.1:5500` |
+| Web app (frontend) | `http://127.0.0.1:5500/index.html` — **200 OK** (re-verified 2026-12-04) |
+| Sign in / Register | `http://127.0.0.1:5500/pages/login.html` — **200 OK**; `http://127.0.0.1:5500/pages/register.html` — **200 OK** (re-verified) |
+| Backend health check | `http://127.0.0.1:8080/api/v1/health` — **200 OK**, `status:UP`, `databaseStatus:UP`, `databaseProduct:H2` (re-verified) |
+| Swagger / OpenAPI UI | `http://127.0.0.1:8080/swagger-ui.html` ? 302 to `/swagger-ui/index.html` (**200 OK**); `/v3/api-docs` 200 (re-verified) |
+| Runtime profile observed | Backend running under `test` profile, H2 in-memory `flowforge_test` (ephemeral) — NOT MySQL |
 | Live DB observed | `databaseProduct = H2` (NOT MySQL) â€” the running instance is the automated-test profile, so live data is ephemeral |
 | Backend stack | Java 21.0.12, Spring Boot 3.3.5, Spring Security + JJWT 0.12.6, Spring Data JPA/Hibernate (`ddl-auto=validate`), Flyway `V1`â€“`V12`, springdoc 2.6.0 |
 | Frontend stack | Vanilla JS + HTML5 + Bootstrap 5 + Chart.js, static multi-page app |
@@ -128,15 +132,17 @@ Shared core: `api.js` (centralized client, JWT attach, `ApiError`, 401 redirect)
 
 ## 3. Part 3 â€” Build & Test Execution
 
-### 3.1 Live services
+### 3.1 Live services (re-verified 2026-12-04)
 
-| Check | Result |
-|---|---|
-| `GET /api/v1/health` | **200**, `status:UP`, `databaseStatus:UP`, `databaseProduct:H2` |
-| Frontend `index.html` (:5500) | **200**, served |
-| `GET /swagger-ui.html` | **200** (redirects to UI) |
-| `GET /v3/api-docs` | **200**, 182 KB, 134 paths |
-| `GET /actuator`, `/actuator/health`, `/h2-console` | **401** (blocked by security â€” good) |
+| Check | URL | Result |
+|---|---|---|
+| Web app (frontend) | `http://127.0.0.1:5500/index.html` | **200 OK** (served) |
+| Sign in | `http://127.0.0.1:5500/pages/login.html` | **200 OK** |
+| Register | `http://127.0.0.1:5500/pages/register.html` | **200 OK** |
+| Backend health check | `http://127.0.0.1:8080/api/v1/health` | **200 OK** - `status:UP`, `databaseStatus:UP`, `databaseProduct:H2` |
+| Swagger / OpenAPI UI | `http://127.0.0.1:8080/swagger-ui.html` | **302** -> `/swagger-ui/index.html` (**200 OK**) |
+| OpenAPI spec | `http://127.0.0.1:8080/v3/api-docs` | **200 OK** (134 paths) |
+| Actuator / H2 console | `/actuator`, `/actuator/health`, `/h2-console` | **401** (blocked by security - good) |
 
 ### 3.2 Maven test suite (executed in this audit)
 
@@ -457,6 +463,12 @@ Otherwise: `auth` docs correctly describe privilege-escalation prevention and te
 
 ## 14. Live Application Testing Report (as executed)
 
+**Live endpoints re-verified (2026-12-04):**
+- Web App (Frontend): http://127.0.0.1:5500/index.html ? **200 OK**
+- Sign In / Register: http://127.0.0.1:5500/pages/login.html (**200 OK**) / http://127.0.0.1:5500/pages/register.html (**200 OK**)
+- Backend Health Check: http://127.0.0.1:8080/api/v1/health ? **200 OK** (status:UP, databaseProduct:H2)
+- Swagger / OpenAPI UI: http://127.0.0.1:8080/swagger-ui.html ? **302** to /swagger-ui/index.html (**200 OK**)
+
 All requests below were made against the running local instance. A dedicated throwaway account was registered; no existing data was read or modified.
 
 ### 14.1 Registration & auth
@@ -487,10 +499,11 @@ All requests below were made against the running local instance. A dedicated thr
 
 | Check | Result |
 |---|---|
-| Security headers on `/health` | `X-Content-Type-Options:nosniff`, `X-Frame-Options:DENY`, `Referrer-Policy:strict-origin-when-cross-origin`, `Permissions-Policy`, `Cache-Control:no-store`, CSP present (with `'unsafe-inline'` scripts â€” F-09) |
-| CORS preflight from `https://evil.example.com` | **403** (correctly rejected) |
-| `/actuator`, `/actuator/health`, `/h2-console` | **401** (not exposed) |
-| Swagger UI / OpenAPI | `swagger-ui.html` 200; `/v3/api-docs` 200 (134 paths / 153 ops) |
+| Security headers on /health | X-Content-Type-Options:nosniff, X-Frame-Options:DENY, Referrer-Policy:strict-origin-when-cross-origin, Permissions-Policy, Cache-Control:no-store, CSP present (with 'unsafe-inline' scripts - F-09) |
+| CORS preflight from https://evil.example.com | **403** (correctly rejected) |
+| /actuator, /actuator/health, /h2-console | **401** (not exposed) |
+| Swagger UI / OpenAPI | http://127.0.0.1:8080/swagger-ui.html **302** -> /swagger-ui/index.html **200**; /v3/api-docs **200** (134 paths / 153 ops) |
+| Frontend pages | index.html **200**, pages/login.html **200**, pages/register.html **200** (all re-verified 2026-12-04) |
 
 ### 14.4 What could NOT be tested live (and why)
 
