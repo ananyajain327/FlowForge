@@ -24,6 +24,6 @@ USER flowforge
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
-  CMD curl -fsS http://localhost:8080/api/v1/health || exit 1
+  CMD curl -fsS "http://localhost:${PORT:-${SERVER_PORT:-8080}}/api/v1/health" || exit 1
 
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

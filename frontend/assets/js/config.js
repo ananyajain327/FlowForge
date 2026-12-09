@@ -16,7 +16,17 @@ window.FlowConfig = (() => {
     window.location.protocol === "file:" ||
     window.location.port === "5500";
 
-  const defaultBase = isLocalStaticDev ? "http://localhost:8080/api/v1" : "/api/v1";
+  const isLocalHostname =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname === "[::1]";
+
+  // Production static hosting (e.g. Render Static Site): set window.__FLOWFORGE_API_BASE_URL__
+  // in frontend/assets/js/runtime-config.js (or a meta tag) to the deployed backend URL.
+  // Local non-dev fallback keeps same-origin /api/v1 (Nginx/Docker reverse proxy).
+  const defaultBase = isLocalStaticDev
+    ? "http://localhost:8080/api/v1"
+    : (isLocalHostname ? "/api/v1" : "");
 
   const apiBaseUrl =
     (window.__FLOWFORGE_API_BASE_URL__ && String(window.__FLOWFORGE_API_BASE_URL__).trim()) ||

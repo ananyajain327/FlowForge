@@ -732,7 +732,7 @@ window.FlowApi = (() => {
   }
 
   async function downloadAuditLogsCsv(params = {}) {
-    const baseUrl = window.FlowConfig?.apiBaseUrl || "http://localhost:8080/api/v1";
+    const baseUrl = window.FlowConfig?.apiBaseUrl; if (!baseUrl) { throw new Error("API base URL is not configured"); }
     const token = window.FlowAuth?.getToken ? window.FlowAuth.getToken() : null;
     const headers = {};
     if (token) {
@@ -814,7 +814,7 @@ window.FlowApi = (() => {
   }
 
   async function downloadAnalyticsCsv(reportType, params = {}) {
-    const baseUrl = window.FlowConfig?.apiBaseUrl || "http://localhost:8080/api/v1";
+    const baseUrl = window.FlowConfig?.apiBaseUrl; if (!baseUrl) { throw new Error("API base URL is not configured"); }
     const token = window.FlowAuth?.getToken ? window.FlowAuth.getToken() : null;
     const headers = {};
     if (token) {

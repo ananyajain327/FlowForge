@@ -1,0 +1,72 @@
+# Render Blueprint (review before use).
+# NOTE: Render managed MySQL is not assumed. MySQL is modeled as a Docker-based private service
+# with a persistent disk. Confirm Render plan/support for private Docker services + disks.
+# Do NOT commit secrets. Set all sync:false values in Render Dashboard.
+# After first deploy, copy actual service URLs/hostnames from Render and set env vars accordingly.
+
+services:
+  - type: pserv
+    name: flowforge-mysql
+    runtime: docker
+    plan: starter
+    rootDir: deploy/render/mysql
+    dockerfilePath: ./Dockerfile
+    disk:
+      name: flowforge-mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_DATABASE
+        value: flowforge_db
+      - key: MYSQL_USER
+        value: flowforge_user
+      - key: MYSQL_PASSWORD
+        sync: false
+      - key: MYSQL_ROOT_PASSWORD
+        sync: false
+
+  - type: web
+    name: flowforge-backend
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_HOST
+        sync: false # set from Render MySQL private service internal hostname/address (Render Dashboard)
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        value: flowforge_db
+      - key: DB_USERNAME
+        value: flowforge_user
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_USE_SSL
+        value: "false" # private internal network; enable only if MySQL TLS is configured
+      - key: JWT_SECRET
+        sync: false
+      - key: OPENAPI_ENABLED
+        value: "false"
+      - key: AI_MOCK_ENABLED
+        value: "false"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # EXACT deployed frontend origin (https://<frontend>.onrender.com)
+      - key: FRONTEND_BASE_URL
+        sync: false # EXACT deployed frontend origin
+      - key: MAIL_ENABLED
+        value: "false"
+
+  - type: web
+    name: flowforge-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /assets/js/runtime-config.js
+        name: Cache-Control
+        value: no-store
