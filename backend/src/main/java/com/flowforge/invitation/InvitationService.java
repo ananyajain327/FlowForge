@@ -60,11 +60,10 @@ public class InvitationService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Map<String, String> ALLOWED_SORT_FIELDS = Map.of(
-        "email", "email",
-        "status", "status",
-        "expiresAt", "expiresAt",
-        "createdAt", "createdAt"
-    );
+            "email", "email",
+            "status", "status",
+            "expiresAt", "expiresAt",
+            "createdAt", "createdAt");
 
     private final InvitationRepository invitationRepository;
     private final OrganizationRepository organizationRepository;
@@ -90,12 +89,11 @@ public class InvitationService {
 
         if (request.role() == RoleName.ADMIN && !allowAdminRole) {
             throw new AccessDeniedException(
-                "Invitations cannot grant the ADMIN role unless explicitly authorized"
-            );
+                    "Invitations cannot grant the ADMIN role unless explicitly authorized");
         }
 
         Organization organization = organizationRepository.findById(NullSafe.uuid(organizationId))
-            .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Organization not found"));
         if (organization.getStatus() != OrganizationStatus.ACTIVE) {
             throw new BadRequestException("Cannot create invitations for a suspended organization");
         }
@@ -108,25 +106,24 @@ public class InvitationService {
         invitationRepository.markExpiredInvitations(organizationId, now);
 
         if (invitationRepository.existsByOrganizationIdAndEmailIgnoreCaseAndStatus(
-            organizationId, request.email(), InvitationStatus.PENDING
-        )) {
+                organizationId, request.email(), InvitationStatus.PENDING)) {
             throw new ConflictException("An active pending invitation already exists for this email address");
         }
 
         Department department = null;
         if (request.departmentId() != null) {
             department = departmentRepository.findByIdAndOrganizationId(request.departmentId(), organizationId)
-                .orElseThrow(() -> new ResourceNotFoundException("Department not found in your organization"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Department not found in your organization"));
             if (department.getStatus() != DepartmentStatus.ACTIVE) {
                 throw new BadRequestException("Cannot assign an invitation to an inactive department");
             }
         }
 
         Role role = roleRepository.findByName(request.role())
-            .orElseThrow(() -> new BadRequestException("Requested role was not found: " + request.role()));
+                .orElseThrow(() -> new BadRequestException("Requested role was not found: " + request.role()));
 
         User invitedBy = userRepository.findByIdAndOrganizationId(principal.getId(), organizationId)
-            .orElseThrow(() -> new ResourceNotFoundException("Authenticated inviter user not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Authenticated inviter user not found"));
 
         String rawToken = generateSecureToken();
         String tokenHash = hashToken(rawToken);
@@ -145,61 +142,59 @@ public class InvitationService {
         Invitation saved = invitationRepository.save(invitation);
         String devLink = buildDevInvitationLink(rawToken);
         log.info("Created invitation id={} email={} orgId={} role={} (deliveryMode=DEV_PREVIEW)",
-            saved.getId(), saved.getEmail(), organizationId, role.getName());
+                saved.getId(), saved.getEmail(), organizationId, role.getName());
 
         NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
-            .organizationId(organizationId)
-            .recipientEmail(saved.getEmail())
-            .recipientName(saved.getEmail())
-            .type(NotificationType.USER_INVITED)
-            .priority(NotificationPriority.NORMAL)
-            .title("You are invited to join " + organization.getName())
-            .message("You have been invited as " + role.getName().name() + ". Use the link below to activate your account.")
-            .actionUrl(devLink)
-            .emailTemplate("INVITATION")
-            .emailSubject("Invitation to join " + organization.getName() + " on FlowForge")
-            .dedupKey("invite:" + saved.getId())
-            .sendEmail(true)
-            .build());
+                .organizationId(organizationId)
+                .recipientEmail(saved.getEmail())
+                .recipientName(saved.getEmail())
+                .type(NotificationType.USER_INVITED)
+                .priority(NotificationPriority.NORMAL)
+                .title("You are invited to join " + organization.getName())
+                .message("You have been invited as " + role.getName().name()
+                        + ". Use the link below to activate your account.")
+                .actionUrl(devLink)
+                .emailTemplate("INVITATION")
+                .emailSubject("Invitation to join " + organization.getName() + " on FlowForge")
+                .dedupKey("invite:" + saved.getId())
+                .sendEmail(true)
+                .build());
 
         NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
-            .organizationId(organizationId)
-            .actorUserId(principal.getId())
-            .actorName(invitedBy.getFullName())
-            .actorRole(principal.getAuthorities().toString())
-            .departmentId(department != null ? department.getId() : null)
-            .departmentName(department != null ? department.getName() : null)
-            .action("USER_INVITED")
-            .entityType("INVITATION")
-            .entityId(saved.getId().toString())
-            .entityDisplay(saved.getEmail())
-            .outcome(AuditOutcome.SUCCESS)
-            .newState("role=" + role.getName().name())
-            .build());
+                .organizationId(organizationId)
+                .actorUserId(principal.getId())
+                .actorName(invitedBy.getFullName())
+                .actorRole(principal.getAuthorities().toString())
+                .departmentId(department != null ? department.getId() : null)
+                .departmentName(department != null ? department.getName() : null)
+                .action("USER_INVITED")
+                .entityType("INVITATION")
+                .entityId(saved.getId().toString())
+                .entityDisplay(saved.getEmail())
+                .outcome(AuditOutcome.SUCCESS)
+                .newState("role=" + role.getName().name())
+                .build());
 
         return toResponse(saved, "DEV_PREVIEW", devLink, rawToken);
     }
 
     @Transactional
     public PageResponse<InvitationResponse> listInvitations(
-        UUID organizationId,
-        String search,
-        InvitationStatus status,
-        int page,
-        int size,
-        String sortBy,
-        String sortDir
-    ) {
+            UUID organizationId,
+            String search,
+            InvitationStatus status,
+            int page,
+            int size,
+            String sortBy,
+            String sortDir) {
         invitationRepository.markExpiredInvitations(organizationId, Instant.now());
 
         Pageable pageable = PaginationUtils.buildPageable(
-            page, size, sortBy, sortDir, ALLOWED_SORT_FIELDS, "createdAt", Sort.Direction.DESC
-        );
+                page, size, sortBy, sortDir, ALLOWED_SORT_FIELDS, "createdAt", Sort.Direction.DESC);
         String normalizedSearch = PaginationUtils.normalizeSearch(search);
 
         Page<Invitation> invitePage = invitationRepository.searchInvitations(
-            organizationId, status, normalizedSearch, pageable
-        );
+                organizationId, status, normalizedSearch, pageable);
         return PageResponse.from(invitePage.map(inv -> toResponse(inv, null, null, null)));
     }
 
@@ -210,7 +205,7 @@ public class InvitationService {
         }
 
         Invitation invitation = invitationRepository.findByTokenHashWithDetails(hashToken(rawToken.trim()))
-            .orElseThrow(() -> new ResourceNotFoundException("Invitation not found or invalid"));
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found or invalid"));
 
         Instant now = Instant.now();
         if (invitation.getStatus() == InvitationStatus.PENDING && !invitation.getExpiresAt().isAfter(now)) {
@@ -234,17 +229,16 @@ public class InvitationService {
         }
 
         return new InvitationValidationResponse(
-            valid,
-            invitation.getStatus(),
-            invitation.getEmail(),
-            invitation.getOrganization().getId(),
-            invitation.getOrganization().getName(),
-            invitation.getDepartment() != null ? invitation.getDepartment().getId() : null,
-            invitation.getDepartment() != null ? invitation.getDepartment().getName() : null,
-            invitation.getRole().getName().name(),
-            invitation.getExpiresAt(),
-            message
-        );
+                valid,
+                invitation.getStatus(),
+                invitation.getEmail(),
+                invitation.getOrganization().getId(),
+                invitation.getOrganization().getName(),
+                invitation.getDepartment() != null ? invitation.getDepartment().getId() : null,
+                invitation.getDepartment() != null ? invitation.getDepartment().getName() : null,
+                invitation.getRole().getName().name(),
+                invitation.getExpiresAt(),
+                message);
     }
 
     @Transactional
@@ -254,7 +248,7 @@ public class InvitationService {
         }
 
         Invitation invitation = invitationRepository.findByTokenHashWithDetails(hashToken(request.token()))
-            .orElseThrow(() -> new ResourceNotFoundException("Invalid invitation token"));
+                .orElseThrow(() -> new ResourceNotFoundException("Invalid invitation token"));
 
         if (invitation.getStatus() == InvitationStatus.ACCEPTED) {
             throw new ConflictException("This invitation has already been accepted");
@@ -302,53 +296,52 @@ public class InvitationService {
 
         if (invitation.getInvitedBy() != null) {
             NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
-                .organizationId(organization.getId())
-                .recipientUserId(invitation.getInvitedBy().getId())
-                .recipientEmail(invitation.getInvitedBy().getEmail())
-                .recipientName(invitation.getInvitedBy().getFullName())
-                .type(NotificationType.USER_INVITATION_ACCEPTED)
-                .priority(NotificationPriority.NORMAL)
-                .title("Invitation accepted")
-                .message(savedUser.getFullName() + " (" + savedUser.getEmail() + ") accepted your invitation.")
-                .actionUrl("/pages/users.html")
-                .dedupKey("invite-accepted:" + invitation.getId())
-                .sendEmail(true)
-                .build());
+                    .organizationId(organization.getId())
+                    .recipientUserId(invitation.getInvitedBy().getId())
+                    .recipientEmail(invitation.getInvitedBy().getEmail())
+                    .recipientName(invitation.getInvitedBy().getFullName())
+                    .type(NotificationType.USER_INVITATION_ACCEPTED)
+                    .priority(NotificationPriority.NORMAL)
+                    .title("Invitation accepted")
+                    .message(savedUser.getFullName() + " (" + savedUser.getEmail() + ") accepted your invitation.")
+                    .actionUrl("/pages/users.html")
+                    .dedupKey("invite-accepted:" + invitation.getId())
+                    .sendEmail(true)
+                    .build());
         }
 
         NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
-            .organizationId(organization.getId())
-            .actorUserId(savedUser.getId())
-            .actorName(savedUser.getFullName())
-            .actorRole(assignedRole.getName().name())
-            .departmentId(department != null ? department.getId() : null)
-            .departmentName(department != null ? department.getName() : null)
-            .action("INVITATION_ACCEPTED")
-            .entityType("USER")
-            .entityId(savedUser.getId().toString())
-            .entityDisplay(savedUser.getEmail())
-            .outcome(AuditOutcome.SUCCESS)
-            .build());
+                .organizationId(organization.getId())
+                .actorUserId(savedUser.getId())
+                .actorName(savedUser.getFullName())
+                .actorRole(assignedRole.getName().name())
+                .departmentId(department != null ? department.getId() : null)
+                .departmentName(department != null ? department.getName() : null)
+                .action("INVITATION_ACCEPTED")
+                .entityType("USER")
+                .entityId(savedUser.getId().toString())
+                .entityDisplay(savedUser.getEmail())
+                .outcome(AuditOutcome.SUCCESS)
+                .build());
 
         log.info("Accepted invitation id={} created userId={} orgId={} role={}",
-            invitation.getId(), savedUser.getId(), organization.getId(), assignedRole.getName());
+                invitation.getId(), savedUser.getId(), organization.getId(), assignedRole.getName());
 
         CustomUserDetails principal = new CustomUserDetails(savedUser);
         String accessToken = jwtService.generateToken(principal);
         long expiresInMs = jwtService.getExpirationMs();
         return new AuthResponse(
-            accessToken,
-            "Bearer",
-            expiresInMs,
-            Instant.now().plusMillis(expiresInMs),
-            UserProfileService.toResponse(savedUser)
-        );
+                accessToken,
+                "Bearer",
+                expiresInMs,
+                Instant.now().plusMillis(expiresInMs),
+                UserProfileService.toResponse(savedUser));
     }
 
     @Transactional
     public InvitationResponse revokeInvitation(UUID organizationId, UUID invitationId) {
         Invitation invitation = invitationRepository.findByIdAndOrganizationIdWithDetails(invitationId, organizationId)
-            .orElseThrow(() -> new ResourceNotFoundException("Invitation not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Invitation not found"));
 
         if (invitation.getStatus() == InvitationStatus.ACCEPTED) {
             throw new BadRequestException("An accepted invitation cannot be revoked");
@@ -391,28 +384,26 @@ public class InvitationService {
     }
 
     private static InvitationResponse toResponse(
-        Invitation invitation,
-        String deliveryMode,
-        String devInvitationLink,
-        String devInvitationToken
-    ) {
+            Invitation invitation,
+            String deliveryMode,
+            String devInvitationLink,
+            String devInvitationToken) {
         return new InvitationResponse(
-            invitation.getId(),
-            invitation.getEmail(),
-            invitation.getOrganization().getId(),
-            invitation.getOrganization().getName(),
-            invitation.getDepartment() != null ? invitation.getDepartment().getId() : null,
-            invitation.getDepartment() != null ? invitation.getDepartment().getName() : null,
-            invitation.getRole().getName().name(),
-            invitation.getStatus(),
-            invitation.getInvitedBy().getId(),
-            invitation.getInvitedBy().getFullName(),
-            invitation.getExpiresAt(),
-            invitation.getAcceptedAt(),
-            invitation.getCreatedAt(),
-            deliveryMode,
-            devInvitationLink,
-            devInvitationToken
-        );
+                invitation.getId(),
+                invitation.getEmail(),
+                invitation.getOrganization().getId(),
+                invitation.getOrganization().getName(),
+                invitation.getDepartment() != null ? invitation.getDepartment().getId() : null,
+                invitation.getDepartment() != null ? invitation.getDepartment().getName() : null,
+                invitation.getRole().getName().name(),
+                invitation.getStatus(),
+                invitation.getInvitedBy().getId(),
+                invitation.getInvitedBy().getFullName(),
+                invitation.getExpiresAt(),
+                invitation.getAcceptedAt(),
+                invitation.getCreatedAt(),
+                deliveryMode,
+                devInvitationLink,
+                devInvitationToken);
     }
 }

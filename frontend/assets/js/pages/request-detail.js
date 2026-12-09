@@ -402,6 +402,11 @@ document.addEventListener("DOMContentLoaded", () => {
             .join("");
     }
 
+    const printBtn = document.getElementById("ff-req-print-btn");
+    if (printBtn) {
+      printBtn.onclick = () => window.print();
+    }
+
     const commentForm = document.getElementById("ff-req-comment-form");
     if (commentForm) {
       commentForm.classList.remove("d-none");

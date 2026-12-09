@@ -115,17 +115,74 @@ public class MockAiProviderClient implements AiProviderClient {
         Map<String, Object> inner = (Map<String, Object>) workflow.get("workflow");
         String lower = prompt == null ? "" : prompt.toLowerCase(Locale.ROOT);
         List<String> changes = new java.util.ArrayList<>();
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> form = (Map<String, Object>) inner.get("form");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> fields = new java.util.ArrayList<>((List<Map<String, Object>>) form.get("fields"));
+
         if (lower.contains("attachment") || lower.contains("document")) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> form = (Map<String, Object>) inner.get("form");
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> fields = new java.util.ArrayList<>((List<Map<String, Object>>) form.get("fields"));
             fields.add(field("attachmentUrl", "Attachment", "TEXT", false, fields.size()));
-            form.put("fields", fields);
             changes.add("Added optional Attachment field to the request form.");
-        } else {
-            changes.add("Applied requested draft refinement in mock mode for human review.");
         }
+        if (lower.contains("budget") || lower.contains("amount") || lower.contains("cost")) {
+            fields.add(field("estimatedBudget", "Estimated Budget", "NUMBER", true, fields.size()));
+            changes.add("Added required Estimated Budget (NUMBER) field to the request form.");
+        }
+        if (lower.contains("priority") || lower.contains("urgency")) {
+            Map<String, Object> priorityField = field("priorityLevel", "Priority Level", "SELECT", true, fields.size());
+            priorityField.put("options", List.of("LOW", "MEDIUM", "HIGH", "URGENT"));
+            fields.add(priorityField);
+            changes.add("Added required Priority Level selector field.");
+        }
+        form.put("fields", fields);
+
+        if (lower.contains("sla") || lower.contains("hour") || lower.contains("deadline")) {
+            int targetHours = 24;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3})\\s*(h|hr|hrs|hour|hours)?").matcher(lower);
+            if (m.find()) {
+                int parsed = Integer.parseInt(m.group(1));
+                if (parsed >= 1 && parsed <= 720) {
+                    targetHours = parsed;
+                }
+            }
+            inner.put("slaConfig", Map.of("defaultTargetHours", targetHours, "reminderBeforeHours", Math.max(1, targetHours / 4), "escalationEnabled", true));
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> steps = (List<Map<String, Object>>) inner.get("steps");
+            for (Map<String, Object> s : steps) {
+                if ("APPROVAL".equals(s.get("stepType"))) {
+                    s.put("slaTargetHours", targetHours);
+                }
+            }
+            changes.add("Updated workflow & approval step SLA target to " + targetHours + " hours.");
+        }
+
+        if (lower.contains("director") || lower.contains("finance") || lower.contains("dean") || lower.contains("step")) {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> steps = new java.util.ArrayList<>((List<Map<String, Object>>) inner.get("steps"));
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> transitions = new java.util.ArrayList<>((List<Map<String, Object>>) inner.get("transitions"));
+            String stepLabel = lower.contains("finance") ? "Finance Review" : (lower.contains("dean") ? "Dean Approval" : "Director Approval");
+            String roleName = lower.contains("admin") ? "ADMIN" : "MANAGER";
+            int insertIdx = Math.max(1, steps.size() - 1);
+            steps.add(insertIdx, step("step_extra", stepLabel, "APPROVAL", insertIdx, "ROLE", roleName, 24, 840, 100));
+            steps.get(steps.size() - 1).put("stepOrder", steps.size() - 1);
+
+            transitions.removeIf(t -> "step_2".equals(t.get("fromStepKey")) && "end".equals(t.get("toStepKey")));
+            transitions.add(transition("step_2", "step_extra", "Escalate to " + stepLabel, "NEXT", null, 0));
+            transitions.add(transition("step_extra", "end", "Final Approval Complete", "NEXT", null, 0));
+
+            inner.put("steps", steps);
+            inner.put("transitions", transitions);
+            changes.add("Added '" + stepLabel + "' (" + roleName + ") approval step.");
+        }
+
+        if (changes.isEmpty()) {
+            fields.add(field("reviewerNotes", "Additional Notes", "TEXTAREA", false, fields.size()));
+            form.put("fields", fields);
+            changes.add("Added optional Additional Notes field for requester clarification.");
+        }
+
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("workflow", inner);
         root.put("changesSummary", changes);

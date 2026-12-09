@@ -58,26 +58,28 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     @Query(
         value = """
-            SELECT DISTINCT u.id FROM User u
+            SELECT u.id FROM User u
             LEFT JOIN u.department d
-            LEFT JOIN u.roles r
             WHERE u.organization.id = :organizationId
               AND (:active IS NULL OR u.active = :active)
               AND (:departmentId IS NULL OR d.id = :departmentId)
               AND (:restrictDepartments = false OR d.id IN :allowedDepartmentIds)
-              AND (:roleName IS NULL OR r.name = :roleName)
+              AND (:roleName IS NULL OR EXISTS (
+                    SELECT 1 FROM User ru JOIN ru.roles rr
+                    WHERE ru.id = u.id AND rr.name = :roleName))
               AND (:search IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')))
             """,
         countQuery = """
-            SELECT COUNT(DISTINCT u.id) FROM User u
+            SELECT COUNT(u.id) FROM User u
             LEFT JOIN u.department d
-            LEFT JOIN u.roles r
             WHERE u.organization.id = :organizationId
               AND (:active IS NULL OR u.active = :active)
               AND (:departmentId IS NULL OR d.id = :departmentId)
               AND (:restrictDepartments = false OR d.id IN :allowedDepartmentIds)
-              AND (:roleName IS NULL OR r.name = :roleName)
+              AND (:roleName IS NULL OR EXISTS (
+                    SELECT 1 FROM User ru JOIN ru.roles rr
+                    WHERE ru.id = u.id AND rr.name = :roleName))
               AND (:search IS NULL OR LOWER(u.fullName) LIKE LOWER(CONCAT('%', :search, '%'))
                    OR LOWER(u.email) LIKE LOWER(CONCAT('%', :search, '%')))
             """

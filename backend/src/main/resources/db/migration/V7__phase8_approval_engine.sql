@@ -31,10 +31,10 @@ CREATE TABLE IF NOT EXISTS approvals (
     CONSTRAINT fk_app_del_to             FOREIGN KEY (delegated_to_user_id)   REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_app_org_req    ON approvals(organization_id, request_id);
-CREATE INDEX IF NOT EXISTS idx_app_task       ON approvals(task_id);
-CREATE INDEX IF NOT EXISTS idx_app_instance   ON approvals(workflow_instance_id, workflow_step_id);
-CREATE INDEX IF NOT EXISTS idx_app_approver   ON approvals(organization_id, approver_user_id);
+CREATE INDEX idx_app_org_req    ON approvals(organization_id, request_id);
+CREATE INDEX idx_app_task       ON approvals(task_id);
+CREATE INDEX idx_app_instance   ON approvals(workflow_instance_id, workflow_step_id);
+CREATE INDEX idx_app_approver   ON approvals(organization_id, approver_user_id);
 
 -- ---------------------------------------------------------------------------
 -- approval_delegations
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS approval_delegations (
     CONSTRAINT fk_ad_to                  FOREIGN KEY (to_user_id)   REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_ad_task_id ON approval_delegations(task_id);
+CREATE INDEX idx_ad_task_id ON approval_delegations(task_id);
 
 -- ---------------------------------------------------------------------------
 -- approval_policy_executions
@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS approval_policy_executions (
     CONSTRAINT fk_ape_step               FOREIGN KEY (workflow_step_id)     REFERENCES workflow_steps(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_ape_inst_step ON approval_policy_executions(workflow_instance_id, workflow_step_id);
+CREATE INDEX idx_ape_inst_step ON approval_policy_executions(workflow_instance_id, workflow_step_id);
 
 -- ---------------------------------------------------------------------------
 -- request_revisions
@@ -99,4 +99,4 @@ CREATE TABLE IF NOT EXISTS request_revisions (
     CONSTRAINT fk_rr_user                FOREIGN KEY (submitted_by_user_id) REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_rr_request_id ON request_revisions(request_id);
+CREATE INDEX idx_rr_request_id ON request_revisions(request_id);

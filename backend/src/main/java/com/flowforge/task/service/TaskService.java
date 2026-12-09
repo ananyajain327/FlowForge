@@ -113,7 +113,7 @@ public class TaskService {
         task.setAssignedRole(resolved.assignedRole());
         task.setAssignedDepartment(resolved.assignedDepartment());
         task.setTitle(request != null
-            ? step.getName() + " — " + request.getTitle()
+            ? step.getName() + " - " + request.getTitle()
             : step.getName());
         task.setDescription(step.getDescription());
         task.setTaskType(TaskType.APPROVAL);
@@ -136,7 +136,8 @@ public class TaskService {
         assignment.setAssigneeUser(resolved.assignedUser());
         assignment.setAssigneeRole(resolved.assignedRole());
         assignment.setAssignedBy(instance.getInitiatedBy());
-        assignment.setAction("INITIAL_" + resolved.assignmentType());
+        String initialAction = "INITIAL_" + resolved.assignmentType();
+        assignment.setAction(initialAction.length() > 30 ? initialAction.substring(0, 30) : initialAction);
         assignment.setNotes("Generated at step: " + step.getName());
         assignment.setAssignedAt(now);
         assignmentRepository.save(assignment);
@@ -170,7 +171,7 @@ public class TaskService {
         task.setAssignedUser(approver);
         task.setAssignedRole(step.getAssigneeRole());
         task.setAssignedDepartment(request != null ? request.getDepartment() : approver.getDepartment());
-        task.setTitle(request != null ? step.getName() + " — " + request.getTitle() : step.getName());
+        task.setTitle(request != null ? step.getName() + " - " + request.getTitle() : step.getName());
         task.setDescription(step.getDescription());
         task.setTaskType(TaskType.APPROVAL);
         task.setPriority(priority);
@@ -434,8 +435,9 @@ public class TaskService {
                 task.setAssignedUser(actor);
                 task.setAssignedAt(now);
                 taskRepository.save(task);
-                recordAssignment(task, actor, task.getAssignedRole(), actor, "CLAIMED", request.notes(), now);
+                TaskAssignment assignment = recordAssignment(task, actor, task.getAssignedRole(), actor, "CLAIMED", request.notes(), now);
                 recordActivity(task, actor, "TASK_CLAIMED", "Claimed by " + actor.getFullName());
+                publishTaskAssignedEvent(task, actor, NotificationType.TASK_ASSIGNED, "task-claimed:" + assignment.getId());
             }
             case "ASSIGN", "REASSIGN" -> {
                 boolean canReassign = isAdminOrManager(principal)
@@ -455,13 +457,16 @@ public class TaskService {
                 task.setAssignedUser(target);
                 task.setAssignedAt(now);
                 taskRepository.save(task);
-                recordAssignment(task, target, task.getAssignedRole(), actor, action, request.notes(), now);
+                TaskAssignment assignment = recordAssignment(task, target, task.getAssignedRole(), actor, action, request.notes(), now);
                 recordActivity(task, actor, "TASK_ASSIGNED", "Assigned to " + target.getFullName());
+                String dedupKey = "REASSIGN".equals(action)
+                    ? "task-reassigned:" + assignment.getId()
+                    : "task-assigned:" + assignment.getId();
                 publishTaskAssignedEvent(
                     task,
                     target,
                     "REASSIGN".equals(action) ? NotificationType.TASK_REASSIGNED : NotificationType.TASK_ASSIGNED,
-                    null
+                    dedupKey
                 );
                 NullSafe.publish(eventPublisher, FlowForgeAuditEvent.builder()
                     .organizationId(orgId)
@@ -530,7 +535,7 @@ public class TaskService {
 
         recordActivity(task, actor, "STATUS_CHANGED",
             "Status changed from " + prev + " to " + nextStatus
-            + (request.notes() != null ? " — " + request.notes() : ""));
+            + (request.notes() != null ? " - " + request.notes() : ""));
 
         return getTask(principal, taskId);
     }
@@ -698,6 +703,11 @@ public class TaskService {
         }
         String reqNum = task.getRequest() != null ? task.getRequest().getRequestNumber() : "";
         String titlePrefix = type == NotificationType.TASK_REASSIGNED ? "Task reassigned: " : "New task assigned: ";
+        String effectiveDedupKey = (dedupKey != null && !dedupKey.isBlank())
+            ? dedupKey
+            : (type == NotificationType.TASK_REASSIGNED
+                ? "task-reassigned:" + task.getId() + ":" + assignee.getId()
+                : "task-assigned:" + task.getId() + ":" + assignee.getId());
         NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(task.getOrganizationId())
             .recipientUserId(assignee.getId())
@@ -714,12 +724,12 @@ public class TaskService {
             .actionUrl("/pages/task-detail.html?id=" + task.getId())
             .emailTemplate("TASK_ASSIGNED")
             .emailSubject("[FlowForge] Task Assigned: " + task.getTaskNumber())
-            .dedupKey(dedupKey)
+            .dedupKey(effectiveDedupKey)
             .sendEmail(true)
             .build());
     }
 
-    private void recordAssignment(
+    private TaskAssignment recordAssignment(
         WorkflowTask task,
         User assigneeUser,
         com.flowforge.user.Role assigneeRole,
@@ -737,7 +747,7 @@ public class TaskService {
         assignment.setAction(action);
         assignment.setNotes(notes);
         assignment.setAssignedAt(at);
-        assignmentRepository.save(assignment);
+        return assignmentRepository.save(assignment);
     }
 
     private void recordActivity(WorkflowTask task, User actor, String action, String details) {
@@ -850,3 +860,5 @@ public class TaskService {
         );
     }
 }
+
+

@@ -320,8 +320,7 @@ window.FlowApi = (() => {
   }
 
   function listWorkflowTemplates(params = {}) {
-    const query = toQueryString(params);
-    return request(`/workflow-templates${query ? `?${query}` : ""}`, { method: "GET" });
+    return request(`/workflow-templates${buildQueryString(params)}`, { method: "GET" });
   }
 
   function getWorkflowTemplate(id) {

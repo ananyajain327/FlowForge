@@ -27,9 +27,9 @@ CREATE TABLE IF NOT EXISTS sla_policies (
     CONSTRAINT fk_sp_workflow_step FOREIGN KEY (workflow_step_id) REFERENCES workflow_steps(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_sp_org_active ON sla_policies(organization_id, active);
-CREATE INDEX IF NOT EXISTS idx_sp_step       ON sla_policies(workflow_step_id);
-CREATE INDEX IF NOT EXISTS idx_sp_workflow   ON sla_policies(workflow_id);
+CREATE INDEX idx_sp_org_active ON sla_policies(organization_id, active);
+CREATE INDEX idx_sp_step       ON sla_policies(workflow_step_id);
+CREATE INDEX idx_sp_workflow   ON sla_policies(workflow_id);
 
 -- ---------------------------------------------------------------------------
 -- sla_escalation_rules
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS sla_escalation_rules (
     CONSTRAINT fk_ser_target_user      FOREIGN KEY (target_user_id) REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_ser_policy ON sla_escalation_rules(sla_policy_id);
+CREATE INDEX idx_ser_policy ON sla_escalation_rules(sla_policy_id);
 
 -- ---------------------------------------------------------------------------
 -- sla_tracking_records
@@ -87,10 +87,10 @@ CREATE TABLE IF NOT EXISTS sla_tracking_records (
     CONSTRAINT fk_str_assigned_user    FOREIGN KEY (assigned_user_id)     REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_str_org_status   ON sla_tracking_records(organization_id, status);
-CREATE INDEX IF NOT EXISTS idx_str_due_at       ON sla_tracking_records(status, due_at);
-CREATE INDEX IF NOT EXISTS idx_str_warning_at   ON sla_tracking_records(status, warning_at);
-CREATE INDEX IF NOT EXISTS idx_str_instance     ON sla_tracking_records(workflow_instance_id);
+CREATE INDEX idx_str_org_status   ON sla_tracking_records(organization_id, status);
+CREATE INDEX idx_str_due_at       ON sla_tracking_records(status, due_at);
+CREATE INDEX idx_str_warning_at   ON sla_tracking_records(status, warning_at);
+CREATE INDEX idx_str_instance     ON sla_tracking_records(workflow_instance_id);
 
 -- ---------------------------------------------------------------------------
 -- sla_events
@@ -108,8 +108,8 @@ CREATE TABLE IF NOT EXISTS sla_events (
     CONSTRAINT fk_se_task      FOREIGN KEY (task_id)       REFERENCES tasks(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_se_task_id   ON sla_events(task_id, occurred_at);
-CREATE INDEX IF NOT EXISTS idx_se_record_id ON sla_events(sla_record_id, occurred_at);
+CREATE INDEX idx_se_task_id   ON sla_events(task_id, occurred_at);
+CREATE INDEX idx_se_record_id ON sla_events(sla_record_id, occurred_at);
 
 -- ---------------------------------------------------------------------------
 -- escalations
@@ -133,5 +133,5 @@ CREATE TABLE IF NOT EXISTS escalations (
     CONSTRAINT fk_esc_target_user      FOREIGN KEY (target_user_id) REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_esc_org_at   ON escalations(organization_id, escalated_at);
-CREATE INDEX IF NOT EXISTS idx_esc_task     ON escalations(task_id);
+CREATE INDEX idx_esc_org_at   ON escalations(organization_id, escalated_at);
+CREATE INDEX idx_esc_task     ON escalations(task_id);

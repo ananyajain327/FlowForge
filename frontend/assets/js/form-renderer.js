@@ -86,8 +86,8 @@ window.FlowFormRenderer = (() => {
 
           case "FILE":
             controlHtml = `
-              <input type="file" id="${inputId}" name="${escapeHtml(field.fieldKey)}" class="form-control ff-form-control" disabled>
-              <div class="small text-warning mt-1">File upload is not supported in this version. ${requiredAttr ? "This field cannot be completed here; use a text/link field workflow instead." : "Use a text/link field instead."}</div>
+              <input type="file" id="${inputId}" name="${escapeHtml(field.fieldKey)}" class="form-control ff-form-control" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
+              <div class="small text-muted mt-1">Select a reference file here, or upload full documents in <strong>Document Attachments</strong> on the Request Detail page after creating the request.</div>
             `;
             break;
 

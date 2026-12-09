@@ -10,8 +10,7 @@ window.FlowShell = (() => {
         { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "grid" },
         { id: "notifications", label: "Notifications", href: "notifications.html", icon: "bell" },
         { id: "notification-settings", label: "Notification Settings", href: "notification-settings.html", icon: "sliders" },
-        { id: "profile", label: "My Profile", href: "profile.html", icon: "user" },
-        { id: "components", label: "UI Design System", href: "components.html", icon: "layers", pill: "UI Kit" }
+        { id: "profile", label: "My Profile", href: "profile.html", icon: "user" }
       ]
     },
     {
@@ -166,7 +165,7 @@ window.FlowShell = (() => {
           <div class="ff-sidebar-footer">
             <div class="ff-sidebar-footer-text">
               <div class="fw-semibold text-white" data-ff-user-org></div>
-              <div>Phase 12 • AI Workflow Copilot</div>
+              <div>AI Workflow Copilot</div>
             </div>
           </div>
         </aside>

@@ -116,6 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function collectDynamicFormValues(containerEl, formDef) {
     const formData = {};
+    const selectedFiles = [];
     const fields = formDef?.fields || [];
     for (const field of fields) {
       const key = field.fieldKey;
@@ -126,14 +127,19 @@ document.addEventListener("DOMContentLoaded", () => {
         const checked = containerEl.querySelector(`input[name="${CSS.escape(key)}"]:checked`);
         formData[key] = checked ? checked.value : null;
       } else if (field.fieldType === "FILE") {
-        formData[key] = null;
+        const input = containerEl.querySelector(`input[name="${CSS.escape(key)}"]`);
+        const file = input?.files?.[0] || null;
+        formData[key] = file ? file.name : null;
+        if (file) {
+          selectedFiles.push(file);
+        }
       } else {
         const input = containerEl.querySelector(`[name="${CSS.escape(key)}"]`);
         const raw = input ? input.value : "";
         formData[key] = raw === "" ? null : raw;
       }
     }
-    return formData;
+    return { formData, selectedFiles };
   }
 
   async function openStartWorkflowModal(workflowId, workflowName) {
@@ -180,7 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
               return;
             }
           }
-          const formData = collectDynamicFormValues(host, formDef);
+          const { formData, selectedFiles } = collectDynamicFormValues(host, formDef);
           const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID
             ? crypto.randomUUID()
             : `ff-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -194,6 +200,9 @@ document.addEventListener("DOMContentLoaded", () => {
               saveAsDraft,
               idempotencyKey: saveAsDraft ? null : idempotencyKey
             });
+            for (const file of selectedFiles) {
+              await window.FlowApi.uploadRequestAttachment(created.data.id, file);
+            }
             modal.hide();
             window.FlowUI.toast(
               saveAsDraft ? "Request draft saved." : "Request submitted.",

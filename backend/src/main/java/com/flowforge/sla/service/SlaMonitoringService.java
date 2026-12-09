@@ -376,6 +376,9 @@ public class SlaMonitoringService {
     @Transactional(readOnly = true)
     public List<EscalationResponse> getTaskEscalations(CustomUserDetails principal, UUID taskId) {
         UUID orgId = NullSafe.uuid(principal.getOrganizationId());
+        SlaTrackingRecord record = recordRepository.findByTaskIdAndOrganizationIdWithDetails(taskId, orgId)
+            .orElseThrow(() -> new ResourceNotFoundException("SLA tracking record not found for this task"));
+        enforceTaskSlaVisibility(principal, record);
         return escalationRepository.findByTaskIdAndOrgOrderByEscalatedAtAsc(taskId, orgId).stream()
             .map(this::toEscalationResponse)
             .toList();

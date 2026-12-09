@@ -400,6 +400,7 @@ public class ApprovalService {
             .actionUrl("/pages/task-detail.html?id=" + task.getId())
             .emailTemplate("TASK_ASSIGNED")
             .emailSubject("[FlowForge] Task Delegated: " + task.getTaskNumber())
+            .dedupKey("task-delegated:" + delegationRecord.getId())
             .sendEmail(true)
             .build());
         publishApprovalAudit(task, actor, principal, "DELEGATED", "Delegated to " + target.getEmail() + ": " + req.reason());
@@ -463,6 +464,7 @@ public class ApprovalService {
                     .actionUrl("/pages/request-detail.html?id=" + sr.getId())
                     .emailTemplate("CORRECTIONS_REQUESTED")
                     .emailSubject("[FlowForge] Information Required: " + sr.getRequestNumber())
+                    .dedupKey("req-info:" + infoRequestRecord.getId())
                     .sendEmail(true)
                     .build());
             }

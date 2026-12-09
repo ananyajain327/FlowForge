@@ -29,11 +29,11 @@ CREATE TABLE IF NOT EXISTS workflow_instances (
     CONSTRAINT uq_wi_idempotency_key UNIQUE (idempotency_key)
 );
 
-CREATE INDEX IF NOT EXISTS idx_wi_org_id        ON workflow_instances(organization_id);
-CREATE INDEX IF NOT EXISTS idx_wi_workflow_id   ON workflow_instances(workflow_id);
-CREATE INDEX IF NOT EXISTS idx_wi_initiator     ON workflow_instances(initiated_by_user_id);
-CREATE INDEX IF NOT EXISTS idx_wi_status        ON workflow_instances(status);
-CREATE INDEX IF NOT EXISTS idx_wi_org_status    ON workflow_instances(organization_id, status);
+CREATE INDEX idx_wi_org_id        ON workflow_instances(organization_id);
+CREATE INDEX idx_wi_workflow_id   ON workflow_instances(workflow_id);
+CREATE INDEX idx_wi_initiator     ON workflow_instances(initiated_by_user_id);
+CREATE INDEX idx_wi_status        ON workflow_instances(status);
+CREATE INDEX idx_wi_org_status    ON workflow_instances(organization_id, status);
 
 -- ---------------------------------------------------------------------------
 -- workflow_instance_data  (one row per form field per instance)
@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS workflow_instance_data (
     CONSTRAINT uq_wid_instance_field         UNIQUE (instance_id, field_key)
 );
 
-CREATE INDEX IF NOT EXISTS idx_wid_instance_id ON workflow_instance_data(instance_id);
+CREATE INDEX idx_wid_instance_id ON workflow_instance_data(instance_id);
 
 -- ---------------------------------------------------------------------------
 -- workflow_execution_events  (append-only audit log)
@@ -69,5 +69,5 @@ CREATE TABLE IF NOT EXISTS workflow_execution_events (
     CONSTRAINT fk_wee_actor                 FOREIGN KEY (actor_user_id) REFERENCES users(id)
 );
 
-CREATE INDEX IF NOT EXISTS idx_wee_instance_id  ON workflow_execution_events(instance_id);
-CREATE INDEX IF NOT EXISTS idx_wee_occurred_at  ON workflow_execution_events(instance_id, occurred_at);
+CREATE INDEX idx_wee_instance_id  ON workflow_execution_events(instance_id);
+CREATE INDEX idx_wee_occurred_at  ON workflow_execution_events(instance_id, occurred_at);

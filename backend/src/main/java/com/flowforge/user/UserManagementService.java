@@ -31,6 +31,10 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -228,6 +232,7 @@ public class UserManagementService {
                 .title("Added to department: " + nextDept.getName())
                 .message("You have been assigned to department " + nextDept.getName() + ".")
                 .actionUrl("/pages/profile.html")
+                .dedupKey("user-dept-added:" + saved.getId() + ":" + nextDept.getId())
                 .build());
         } else if (nextDept == null && prevDept != null) {
             NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
@@ -240,6 +245,7 @@ public class UserManagementService {
                 .title("Removed from department: " + prevDept.getName())
                 .message("You have been removed from department " + prevDept.getName() + ".")
                 .actionUrl("/pages/profile.html")
+                .dedupKey("user-dept-removed:" + saved.getId() + ":" + prevDept.getId())
                 .build());
         }
 
@@ -298,6 +304,7 @@ public class UserManagementService {
 
         User saved = userRepository.save(target);
         String nextRoles = saved.getRoles().stream().map(r -> r.getName().name()).sorted().toList().toString();
+        String roleChangeFingerprint = sha256Hex(prevRoles + "->" + nextRoles);
 
         NullSafe.publish(eventPublisher, FlowForgeNotificationEvent.builder()
             .organizationId(organizationId)
@@ -309,6 +316,7 @@ public class UserManagementService {
             .title("Your FlowForge roles were updated")
             .message("Your assigned roles have been updated to " + nextRoles + ".")
             .actionUrl("/pages/profile.html")
+            .dedupKey("user-roles:" + saved.getId() + ":" + roleChangeFingerprint)
             .sendEmail(true)
             .build());
 
@@ -383,5 +391,15 @@ public class UserManagementService {
             case "INACTIVE", "FALSE" -> Boolean.FALSE;
             default -> throw new BadRequestException("Invalid user status filter: " + status);
         };
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
     }
 }
